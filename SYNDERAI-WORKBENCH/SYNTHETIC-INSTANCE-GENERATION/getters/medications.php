@@ -112,7 +112,7 @@ while (!feof($medicationshandle)) {
         if ($fai !== FALSE) {
           // is in cache
           lognl(5, "......... MD5: $md5\n");
-          $cfound["dosagefsh"] = $fai;
+          $cfound["dosagefsh"] = applyCorrectionsOnAIflawsInFSH($fai);
         } else {
           lognl(3, "............ " . "Inventing appropiate dosage for " . $cfound["snomed"]["preferredTerm"]);
           // not in cache, ask AI if we have a medication as text
@@ -129,6 +129,7 @@ while (!feof($medicationshandle)) {
               if (!str_contains($AI['text'], "dosage.doseAndRate.doseQuantity.system"))
                 $AI['text'] .= "\n* dosage.doseAndRate.doseQuantity.system = \$ucum";
             }
+            $AI['text'] = applyCorrectionsOnAIflawsInFSH($AI['text']);
             // var_dump($AI); exit;
             // echo $AI['text'] . "\n";
             $cfound["dosagefsh"] = $AI['text']; // eliminate any " but add embracing " to dosage.text
