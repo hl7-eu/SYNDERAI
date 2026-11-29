@@ -78,6 +78,10 @@ Usage: #inline
   pending integration of real performer resources.
 #}
 * category[laboratory].coding = $observation-category#laboratory
+{% if isVitaLSignCode %}
+{# Vital sign LOINC (e.g. 2708-6 arterial O2 saturation): also carry vital-signs category for FHIR vitalsigns/oxygensat conformance #}
+* category[+].coding = $observation-category#vital-signs "Vital Signs"
+{% endif %}
 * performer[+].display = "The Central European Laboratory"
 {# * performer[=] = Reference(urn:uuid:e512e2e2-9600-4c69-a269-af3ab5421e09) #}
 

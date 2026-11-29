@@ -306,7 +306,8 @@ if ($pdat->labobservations === NULL) {
       list($tmpfsh, $tmphtml, $tmphead, $lorecomminstance) =
         twigit([
           "instanceid" => $lorecomminstanceid,
-          "labresult" => $data
+          "labresult" => $data,
+          "isVitaLSignCode" => isVitaLSignCode($code["code"])
         ], "observation-medical-test-result-eu");
       // store all lab data of this date, the generated fsh and IDs
       // var_dump($tmpfsh);var_dump($lorecomminstance);exit;
