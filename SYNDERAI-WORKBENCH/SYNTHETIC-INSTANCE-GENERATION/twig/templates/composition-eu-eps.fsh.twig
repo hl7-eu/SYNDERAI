@@ -220,10 +220,11 @@ Usage: #inline
 //
 {# 
   Always give priority to a named slice — slicename is then always the dict key.
-  If slicename is empty the just add the section without a slicename
+  If slicename is empty or numeric (e.g. from PHP `$sections[] = ...` giving key 0),
+  emit unnamed `+` so the section is appended rather than overwriting section[0].
 #}
 {% set realslice = slicename %}
-{% if realslice is empty %}
+{% if realslice is empty or realslice matches '/^[0-9]+$/' %}
 {% set realslice = "+" %}
 {% endif %}
 

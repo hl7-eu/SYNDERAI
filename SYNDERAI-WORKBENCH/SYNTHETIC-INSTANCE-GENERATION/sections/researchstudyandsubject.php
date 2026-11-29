@@ -33,8 +33,8 @@ $pdat->researchstudysentries[] = [
   "sectionentryslicename" => ""
 ];
 
-// non-mandatory section, no-name
-$sections[] = [
+// non-mandatory section, no-name (empty string key -> unnamed section[+] in composition-eu-eps)
+$sections[''] = [
   'title' => 'Research study consent',
   'code' => '$loinc#77602-1',
   'display' => "Research study consent",
