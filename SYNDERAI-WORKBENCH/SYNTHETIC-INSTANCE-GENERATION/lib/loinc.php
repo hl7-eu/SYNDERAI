@@ -172,5 +172,8 @@ function get_LOINC_properties($c) {
  * https://github.com/hl7-eu/SYNDERAI/issues/100
  */
 function isVitaLSignCode($c) {
-    return isset($VITALSIGNSCODES[$c]);
+    global $VITALSIGNSCODES;
+    $code = is_array($c) ? ($c["code"] ?? "") : (string) $c;
+    $code = trim($code);
+    return $code !== "" && isset($VITALSIGNSCODES[$code]);
 }

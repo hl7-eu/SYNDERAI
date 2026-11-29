@@ -25,7 +25,7 @@
     ┌─────────────────┬──────────────────────────────────────────────────────────┐
     │ Flag            │ Category slice and performer display                     │
     ├─────────────────┼──────────────────────────────────────────────────────────┤
-    │ isVitaLSignCode │ category[VSCat].coding = vital-signs                    │
+    │ isVitaLSignCode │ category[+].coding = vital-signs "Vital Signs"          │
     │                 │ performer: "The Central European Examiners"             │
     │ isImagingCode   │ category.coding = imaging                               │
     │                 │ performer: "The Central European Radiology"             │
@@ -95,8 +95,8 @@ Usage: #inline
   resources are wired into the pipeline.
 #}
 {% if isVitaLSignCode %}
-{# Vital sign: named [VSCat] slice; examiner performer #}
-* category[VSCat].coding = $observation-category#vital-signs
+{# Vital sign: emit vital-signs category (satisfies FHIR vitalsigns/oxygensat VSCat discriminator) #}
+* category[+].coding = $observation-category#vital-signs "Vital Signs"
 * performer[+].display = "The Central European Examiners"
 {# * performer[=] = Reference(urn:uuid:e512e2e2-9600-4c69-a269-af3ab5421e09) #}
 

@@ -287,7 +287,7 @@ foreach ($pdat->labobservations as $ldate => $lbspd) {
         twigit([
           "instanceid" => $lorecomminstanceid,
           "labresult" => $data,
-          "isVitaLSignCode" => isVitaLSignCode($code)
+          "isVitaLSignCode" => isVitaLSignCode($code["code"])
         ], ($thisartifact === "LAB" ? "observation-resultslab-eu-lab" : "observation-medical-test-result-eu")
         );
 
