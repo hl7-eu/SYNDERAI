@@ -172,13 +172,16 @@ foreach($thisStayISH->section as $section) {
             "druginstanceid" => $druginstanceid
           ], "medicationstatement-eu-core");
           // var_dump($section);var_dump($tmpfsh);exit;
-        // set extra entry for drug medication
-        $pdat->hdrentries[] = [
+        // set extra entry for drug medication so bundle-eu-hdr includes the
+        // referenced Medication resource (nosectionentry suppresses Composition.section.entry)
+        $drugentrymeta = [
           'id' => $druginstanceid,
           'instance' => $druginstance,
-          'nosectionentry' => TRUE,
+          'nosectionentry' => "TRUE",
           "bundleentryslicename" => "medication",
         ];
+        $pdat->hdrentries[] = $drugentrymeta;
+        $thissectionentries[] = $drugentrymeta;
         // set entry meta data
         $ent->bundleentryslicenameentries = "";
       } else 
