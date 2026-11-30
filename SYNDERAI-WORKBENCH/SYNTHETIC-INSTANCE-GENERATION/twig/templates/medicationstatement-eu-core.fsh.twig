@@ -216,13 +216,30 @@ Usage: #inline
 * ingredient[0].isActive = true
 {% endif %}
 
-{# Minimal narrative: preferred term (or display) plus dose form #}
+{# Resolve a non-empty human label across SNOMED preferredTerm, SNOMED display, and RxNorm display #}
+{% if medication.code.preferredTerm is not empty %}
+{% set medlabel = medication.code.preferredTerm %}
+{% elseif medication.code.display is not empty %}
+{% set medlabel = medication.code.display %}
+{% elseif medication.rxnorm.display is not empty %}
+{% set medlabel = medication.rxnorm.display %}
+{% else %}
+{% set medlabel = "" %}
+{% endif %}
+
+{# Minimal narrative: preferred term (or display/rxnorm fallback) plus dose form; #empty if blank (txt-2) #}
+{% set mednarrative = (medlabel ~ formdisplay)|trim %}
+{% if mednarrative is not empty %}
 * text.status = #generated
 * text.div = """
 <div xmlns="http://www.w3.org/1999/xhtml">
-{{ medication.code.preferredTerm ?? medication.code.display }} {{ formdisplay }}
+{{ mednarrative }}
 </div>
 """
+{% else %}
+* text.status = #empty
+* text.div = "<div xmlns=\"http://www.w3.org/1999/xhtml\">intentionally left empty / not meaningful</div>"
+{% endif %}
 
 {#
   ── Instance 2: MedicationStatement ─────────────────────────────────────────
@@ -257,8 +274,9 @@ Usage: #inline
     Case 2 — CodeableConcept object: appends " - <display>" to the HTML name.
   The `med` local variable accumulates the full display string for HTML td 1.
 #}
-* medicationReference = Reference(urn:uuid:{{ druginstanceid }}) "{{ medication.code.preferredTerm ?? medication.code.display }}"
-{% set med = medication.code.preferredTerm ?? medication.code.display %}
+* medicationReference = Reference(urn:uuid:{{ druginstanceid }}){% if medlabel is not empty %} "{{ medlabel }}"{% endif %}
+
+{% set med = medlabel %}
 {% if medication.asNeeded is not empty %}
 {% if medication.asNeeded == "true" %}
 {% set med = med ~ " - as needed" %}
