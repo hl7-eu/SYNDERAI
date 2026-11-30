@@ -87,11 +87,16 @@ foreach($thisStayISH->section as $section) {
           registerMapMissing("+++ Vital sign without an observation code");
           continue;
         }
+        $hdrperformer = isset($hdrhospital->instancerole) ? [
+          "instancerole" => $hdrhospital->instancerole,
+          "name" => $hdrhospital->name ?? ""
+        ] : NULL;
         list($tmpfsh, $tmphtml, $tmphead, $entinstance) = 
           twigit([
             "instanceid" => $entinstanceid,
             "patient" => $pdat,
-            "vital" => $ent
+            "vital" => $ent,
+            "performer" => $hdrperformer
           ], "vitalsigns");
         // set entry meta data
         // var_dump($tmpfsh);

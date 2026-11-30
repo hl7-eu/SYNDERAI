@@ -8,6 +8,11 @@ $HEADvitals = "";
 $amalghtml = array();
 $pdat->vitalsignentries = array();
 
+$vitalperformer = (isset($pdat->provider) && $pdat->provider !== NULL && isset($pdat->provider["instancerole"])) ? [
+  "instancerole" => $pdat->provider["instancerole"],
+  "name" => $pdat->provider["providerorgname"] ?? ($pdat->provider["name"] ?? "")
+] : NULL;
+
 require_once __DIR__ . "/../lib/vital-guards.php";
 if ($pdat->vitalsigns !== NULL) {
   // add heading for first round
@@ -27,7 +32,8 @@ if ($pdat->vitalsigns !== NULL) {
           twigit([
             "instanceid" => $vitalinstanceid,
             "patient" => $pdat,
-            "vital" => $sdata
+            "vital" => $sdata,
+            "performer" => $vitalperformer
           ], "vitalsigns");
         // var_dump($tmpfsh);
         // split this tr td td tr into first td content as array key and the rest as array value
@@ -65,7 +71,8 @@ if ($pdat->vitalsigns !== NULL) {
           twigit([
             "instanceid" => $vitalinstanceid,
             "patient" => $pdat,
-            "vital" => $sdata
+            "vital" => $sdata,
+            "performer" => $vitalperformer
           ], "vitalsigns");
         // var_dump($tmpfsh);
         // split this tr td td tr into first td content, check the tmphtml array if key is present and add the second td as an extra column

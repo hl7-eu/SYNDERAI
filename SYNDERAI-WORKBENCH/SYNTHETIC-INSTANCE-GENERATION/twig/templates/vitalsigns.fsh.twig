@@ -182,8 +182,15 @@ Usage: #inline
 * effectiveDateTime = "{{ vital.date }}"
 {{ addHTML_td(vital.date|date('d-M-Y')) }}
 
-{# performer could be added here when PractitionerRole instances are available:
-   * performer = Reference(urn:uuid:{practitionerrole-uuid}) "{practitioner-name}" #}
+{#
+  ── Performer reference (conditional) ───────────────────────────────────────
+  Links the vital sign observation to the PractitionerRole responsible for the
+  measurement when provided by the caller (HDR hospital role or EPS PCP role).
+#}
+{% if performer is not empty and performer.instancerole is not empty %}
+* performer[+] = Reference(urn:uuid:{{ performer.instancerole }}){% if performer.name is not empty %} "{{ performer.name }}"{% endif %}
+
+{% endif %}
 
 {#
   ── Measurement value (td 3) — three branches ──────────────────────────────
