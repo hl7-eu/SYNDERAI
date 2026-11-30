@@ -95,7 +95,7 @@ while (($item = fgetcsv($observationhandle, 10000, ",", '"', '\\')) !== FALSE) {
            see github https://github.com/hl7-eu/SYNDERAI/issues/128
        */
       if ($thisunit === "pH")
-        $thisunit = "[pH] ";
+        $thisunit = "[pH]";
       if ($thisunit === "mIU/L")
         $thisunit = "m[IU]/L";
       if ($thisunit === "/HPF")
@@ -104,6 +104,8 @@ while (($item = fgetcsv($observationhandle, 10000, ",", '"', '\\')) !== FALSE) {
         $thisunit = "[iU]/L";
       if ($thisunit === "{[#/area]}")
         $thisunit = "{#/area}";
+      if ($thistype === "Quantity")
+        $thiscode = $thisunit;
 
       // echo "***** $thistype $resultvalue $thiscode $thisdisplay\n";
       $hislabobs = [
