@@ -10,6 +10,7 @@
  *     Endpoint : https://api.openai.com/v1/chat/completions
  *     Auth     : Bearer token via OPEN_AI_API_KEY
  *     Models   : gpt-3.5-turbo (availability check, reference ranges, XHTML table)
+ *                => replaced by gpt-6-luna
  *                gpt-4.1       (dosage, lab conclusion, care-plan goals)
  *
  *   Anthropic (Claude)
@@ -17,7 +18,7 @@
  *     Auth     : x-api-key header via ANTHROPIC_API_KEY
  *     Model    : claude-sonnet-4-6
  *
- * Every call uses temperature 0. Every call goes through aiRequest(), which
+ * Every call goes through aiRequest(), which
  * holds the transport settings and the retry policy in one place.
  *
  * Function overview
@@ -107,6 +108,9 @@ const AI_RETRY_DELAY   = 2;
  */
 const AI_MAX_TOKENS_HOSPITAL_COURSE = 4096;
 
+/** openAI model */
+const OPEN_AI_MODEL = "gpt-6-luna";
+
 /** Anthropic model and API version used by this file. */
 const AI_ANTHROPIC_MODEL   = "claude-sonnet-4-6";
 const AI_ANTHROPIC_VERSION = "2023-06-01";
@@ -183,8 +187,7 @@ function openAiChat(string $model, string $prompt, string $what, array $extra = 
 {
     $payload = array_merge([
         "model"       => $model,
-        "messages"    => [["role" => "user", "content" => $prompt]],
-        "temperature" => 0,
+        "messages"    => [["role" => "user", "content" => $prompt]]
     ], $extra);
 
     $res = aiRequest(
@@ -264,7 +267,7 @@ function anthropicMessage(array $content, string $what, int $maxTokens): array
  */
 function testAIavailability(): bool
 {
-    $res = openAiChat("gpt-3.5-turbo", "Say this is a test", "testAIavailability");
+    $res = openAiChat(OPEN_AI_MODEL, "Say this is a test", "testAIavailability");
     return $res['code'] === 200 && $res['text'] !== "";
 }
 
@@ -375,7 +378,7 @@ Do not use here the JSON elements mention above (high, low, unit).
 
 AIP;
 
-    $res = openAiChat("gpt-3.5-turbo", $prompt, "getAIReferenceRange", ["max_tokens" => 4096]);
+    $res = openAiChat(OPEN_AI_MODEL, $prompt, "getAIReferenceRange", ["max_tokens" => 4096]);
     if ($res['code'] !== 200) {
         return NULL;
     }
@@ -404,7 +407,7 @@ $sectxt2
 Return the XHTML code only.
 AIP;
 
-    $res = openAiChat("gpt-3.5-turbo", $prompt, "getAIlabtable");
+    $res = openAiChat(OPEN_AI_MODEL, $prompt, "getAIlabtable");
     return ['xhtml' => $res['text'], 'code' => $res['code'], 'error' => $res['error']];
 }
 
@@ -445,7 +448,7 @@ function getAIsuggestedMedicationDosage($patage, $patgender, $conditions4ai, $me
     always with preceding "// " to indicate a proper FSH comment.
 AIP;
 
-    return openAiChat("gpt-4.1", trim($prompt), "getAIsuggestedMedicationDosage");
+    return openAiChat(OPEN_AI_MODEL, trim($prompt), "getAIsuggestedMedicationDosage");
 }
 
 /**
@@ -469,7 +472,7 @@ function getAILabConclusion($patage, $patgender, $labtable): array
     $labtable
 AIP;
 
-    return openAiChat("gpt-4.1", trim($prompt), "getAILabConclusion");
+    return openAiChat(OPEN_AI_MODEL, trim($prompt), "getAILabConclusion");
 }
 
 /**
@@ -520,7 +523,7 @@ function getAIGoals($patage, $patgender, $careplanitem, $careplanreason, $condit
     Return only the FSH code, no extra text or "```fsh" markers or other markup.
 AIP;
 
-    return openAiChat("gpt-4.1", trim($prompt), "getAIGoals");
+    return openAiChat(OPEN_AI_MODEL, trim($prompt), "getAIGoals");
 }
 
 /**
@@ -557,7 +560,7 @@ function fixMissingTargetMeasurewithAI($olddesc, $oldfsh): array
 
 AIP;
 
-    return openAiChat("gpt-4.1", trim($prompt), "fixMissingTargetMeasurewithAI");
+    return openAiChat(OPEN_AI_MODEL, trim($prompt), "fixMissingTargetMeasurewithAI");
 }
 
 
