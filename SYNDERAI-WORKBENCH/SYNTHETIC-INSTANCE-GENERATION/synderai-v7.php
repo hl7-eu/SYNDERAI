@@ -23,7 +23,8 @@
  *
  *   Phase I — Per-patient FSH generation
  *     For each patient in the list:
- *     a. Match a stratified clinical story (by age ±4 yr and gender)
+ *     a. Match a stratified clinical story (by birthdate within a widening
+ *        window of days, and gender); the patient takes the story's birthdate
  *        from the 25k+ clinical-candidates pool, or replay a stored match
  *        when --rerun is used.
  *     b. Conditionally load clinical data components (conditions, medications,
@@ -211,6 +212,7 @@ include_once("lib/atc.php");
 include_once("lib/ish-parser.php");
 include_once("lib/hdr-vitalsigns.php");
 include_once("lib/clinical-story-matcher.php");
+include_once("lib/candidate-birthdates.php");
 include_once("lib/bsn.php");
 include_once("lib/filter-and-adapt-conditions.php");
 include_once("lib/report-date.php");
@@ -448,8 +450,7 @@ $COMPONENTS["AZ"] = [
     'conditions',
     'allergiesintolerances',
     'encounters',
-    'medications',
-    'procedures'
+    'medications'
 ];
 
 $targetpats = count($SELPATIENT) > 0 ? count($SELPATIENT) : $SELCOUNT;
@@ -808,6 +809,22 @@ $cstories = count(explode("\n", file_get_contents(SYNTHEAPATIENTSTRATA)));
 lognlsev(1, SUCCESS, "... synthetic clinical stories: " . $cstories . " found");
 $clinicalcandidateshandle = fopen(SYNTHEAPATIENTSTRATA, "r");
 
+/*
+ * Birthdates of the clinical story candidates (Synthea patients.csv).
+ * Needed for birthdate matching and for handing the story's birthdate to the
+ * patient, so no clinical date can precede birth. Not needed in ISH mode.
+ * MATCH_BIRTHDATE_WINDOWS: accepted birthdate gap in days, tried in order;
+ * a wider window is used only if the narrower one yields no candidate.
+ */
+if (!defined("MATCH_BIRTHDATE_WINDOWS")) define("MATCH_BIRTHDATE_WINDOWS", [183, 365, 730]);
+$CANDIDATEBIRTHDATES = array();
+if (!$PROCESSISH and count($PATIENTS) > 0) {
+    $CANDIDATEBIRTHDATES = loadCandidateBirthdates(SYNTHEADIR . "/patients.csv");
+    if ($CANDIDATEBIRTHDATES === NULL or count($CANDIDATEBIRTHDATES) === 0)
+        lognlsev(1, FATAL, "... +++ No candidate birthdates: " . SYNTHEADIR . "/patients.csv missing, unreadable or without Id/BIRTHDATE columns");
+    lognlsev(1, SUCCESS, "... clinical story candidate birthdates: " . count($CANDIDATEBIRTHDATES) . " found");
+}
+
 
 // ============================================================================
 // PHASE I — PER-PATIENT FSH GENERATION
@@ -838,28 +855,13 @@ foreach ($PATIENTS as $pdat) {
         " (ECI: " . $pdat->eci . ")...\n");
 
     /*
-     * REMOVED 2026-09-30 — the blanket inpatient preselection.
-     *
-     * This used to read:
-     *     if (in_array("HDR", $ARTIFACTS)) {
-     *         $pdat->preselected->inpatient = TRUE;
-     *     }
-     * It tested the artifact set of the WHOLE RUN, not the artifact being
-     * emitted, and it sat inside the per-patient loop. So "--artifacts EPS,LAB,HDR"
-     * restricted EVERY patient to one with an inpatient episode, and EPS, LAB and
-     * MPD inherited a filter that only HDR needs.
-     *
-     * Measured on EPS 4.0.1: 100% of its 250 patients had an inpatient encounter
-     * against 23% of the living population, which alone lifted apparent COPD
-     * prevalence from 5.5% to 24.8%. The cohort is now drawn for EPS, the
-     * flagship, and HDR is emitted for the patients whose data supports one -
-     * which the code below already handles, logging and continuing when it does
-     * not. The three artifacts still share one patient list.
-     *
-     * Consequence for run sizing: HDR yield is ~37% of the citizen-record list
-     * (measured 2026-09-30), so ~410 patients give ~150 HDR bundles alongside
-     * ~410 EPS and ~330 LAB.
+     * HDR always requires an inpatient encounter.
+     * Mark the patient's preselection accordingly so the clinical story
+     * matcher will only return candidates that have inpatient encounters.
      */
+    if (in_array("HDR", $ARTIFACTS)) {
+        $pdat->preselected->inpatient = TRUE;
+    }
 
     $findacandidaterounds = 10;  // maximum attempts to find a matching clinical story
     $matchcount           = 0;
@@ -890,7 +892,9 @@ foreach ($PATIENTS as $pdat) {
     //
     // Matching criteria (normal mode):
     //   - Gender must match exactly.
-    //   - Candidate age must be between (patient age + 1) and (patient age + 4).
+    //   - Candidate birthdate within N days of the patient's birthdate, N taken
+    //     from MATCH_BIRTHDATE_WINDOWS in order (narrowest first).
+    //   - The patient then takes the candidate's birthdate (see below).
     //   - If preselection criteria were specified, the candidate must satisfy all.
     // -------------------------------------------------------------------------
     $candid = NULL;
@@ -903,14 +907,19 @@ foreach ($PATIENTS as $pdat) {
         $pdat->match   = $candid;
     } else {
         lognl(2, "...... Finding clinical story candidates that matches stratification criteria\n");
+        // One scan per window, narrowest first. The former age rule (candidate
+        // 1 to 4 years older) let story dates precede the patient's birthdate.
+        $birthwindows = MATCH_BIRTHDATE_WINDOWS;
+        $findacandidaterounds = count($birthwindows);
+        $windowix = 0;
         while ($findacandidaterounds-- > 0) {
+            $window  = $birthwindows[$windowix++];
             $matches = array();
             rewind($clinicalcandidateshandle);
             while (($mdat = fgetcsv($clinicalcandidateshandle, 10000, ",", '"', '\\')) !== FALSE) {
                 $mgender   = $mdat[2] === "M" ? "male" : "female";
-                $agediff   = (int) $mdat[1] - (int) $age;  // this patient age diff from this candidate
-                // Accept candidates that are 1 to 4 years older than the patient
-                $matchingagerange   = ($agediff > 0 and $agediff <= 4);
+                $mbirth    = $CANDIDATEBIRTHDATES[trim($mdat[0])] ?? NULL;
+                $matchingagerange   = ($mbirth !== NULL and birthdateGapDays($mbirth, $pdat->birthdate) <= $window);
                 $matchinggender     = ($mgender === $gender);
                 $matchingpreselectioncriteria =
                     $matchingpreselectioncriteriacandidates === NULL
@@ -936,13 +945,36 @@ foreach ($PATIENTS as $pdat) {
                 }
 
                 $candidateage = $matches[$cand][1];
-                lognl(1, "......... clinical story match #$cand out of $matchcount stories chosen: $candid ($candidateage yr)\n");
+                lognl(1, "......... clinical story match #$cand out of $matchcount stories chosen: $candid ($candidateage yr, birthdate window $window days)\n");
                 $findacandidaterounds = -1;  // signal success; exit the retry loop
             }
         }
     }
     
     if ($candid === NULL) lognlsev(1, FATAL, "... No clinical story match found, check 25_tipster_clinicalcandidates and matching preselection criteria"); 
+
+    // -------------------------------------------------------------------------
+    // BIRTHDATE FROM THE CLINICAL STORY
+    // The story's dates are used as Synthea made them, so the patient takes the
+    // story's birthdate. This keeps every age at an event and rules out clinical
+    // dates before birth. Names, address and ECI stay with the demographics
+    // record. Applies to normal and re-run mode, not to ISH patients.
+    // -------------------------------------------------------------------------
+    if (!$PROCESSISH) {
+        $storybirth = $CANDIDATEBIRTHDATES[trim($candid)] ?? NULL;
+        if ($storybirth === NULL) {
+            lognlsev(1, FATAL, "... +++ No birthdate for clinical story $candid in patients.csv");
+        }
+        $pdat->birthdatedemographics = $pdat->birthdate;
+        $pdat->agedemographics       = $pdat->age;
+        if ($storybirth !== $pdat->birthdate) {
+            lognl(2, "...... Birthdate taken from clinical story: $storybirth (demographics: " . $pdat->birthdate .
+                ", gap " . birthdateGapDays($storybirth, $pdat->birthdate) . " days)\n");
+        }
+        $pdat->birthdate = $storybirth;
+        $pdat->age       = ageOnDate($storybirth);
+        $age             = $pdat->age;
+    }
 
     // -------------------------------------------------------------------------
     // CLINICAL DATA LOADING
@@ -1185,11 +1217,18 @@ foreach ($PATIENTS as $pdat) {
         if (!isset($pdat->procedures) or $pdat->procedures === NULL)
                 lognlsev(2, WARNING, "...... +++ Patient's clinical story candidate has missing procedures for a proper HDR, continuing anyway\n");
         if (!isset($pdat->inpatientencounters) or $pdat->inpatientencounters === NULL)
-                lognlsev(2, WARNING, "...... +++ Patient's clinical story candidate has missing inpatient encounters for a proper HDR, which is undesireable\n");
+                lognlsev(2, ERROR, "...... +++ Patient's clinical story candidate has missing inpatient encounters for a proper HDR, which is undesireable\n");
     }
     
     if ($pdat->match === NULL)
         lognl(1, "+++ No match found or stored for age=$age and gender=$gender\n");
+
+    // Guard: no clinical date may precede the patient's birthdate
+    list($beforebirth, $beforebirthexamples) = assertNoClinicalDatesBeforeBirth($pdat);
+    if ($beforebirth > 0) {
+        lognlsev(1, ERROR, "...... +++ $beforebirth clinical date(s) before birthdate " . $pdat->birthdate . ": " .
+            implode("; ", $beforebirthexamples) . "\n");
+    }
 
     // -------------------------------------------------------------------------
     // NEAREST PRIMARY-CARE PROVIDER LOOKUP
@@ -1655,7 +1694,7 @@ function emitFSH($pdat, $thisartifact) {
                 file_put_contents($fn, $OUTFSH);
             }
         } else
-            lognlsev(2, WARNING, "............ No hospital stay detectable, skipping HDR for this patient.");
+            lognlsev(2, ERROR, "............ No hospital stay detectable, skipping HDR for this patient.");
     }
 
     // =========================================================================
@@ -1859,13 +1898,13 @@ function emitFSH($pdat, $thisartifact) {
 
             // Optionally include an AI-generated lab conclusion as an annotation section
             if (isset($pdat->labconclusion["$thisroundate"])) {
-                $HTMLannotations  = "<tr><th>Conclusion and Recommendations based on this report and previous findings known to us: </th></tr>";
+                $HTMLannotations  = "<tr><th>Conclusion and Recommendations based on this report and previous findings known to us</th></tr>";
                 $HTMLannotations .= "<tr><td>" . $pdat->labconclusion["$thisroundate"] . "</td></tr>";
                 $sections['annotations'] = [
                     'title'   => 'Annotation comment',
                     'code'    => '$loinc#48767-8',
                     'display' => "Annotation comment [Interpretation] Narrative",
-                    'text'    => "<h3>Annotation</h3> <table class='hl7__eu__lab__report'>$HTMLannotations</table>",
+                    'text'    => "<h3>Annotation</h3><table class='hl7__eu__lab__report'>$HTMLannotations</table>",
                     'entries' => array()
                 ];
                 lognl(4, "......... Annotation (" . substr($thisroundate, 0, 10) . "): " .
