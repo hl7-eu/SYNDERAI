@@ -225,6 +225,47 @@ if ($pdat->medications !== NULL) {
     );
 }
 
+// === procedures as component->act->observation ===
+$OUTprocedures = NULL;
+$pcount = 0;
+if ($pdat->procedures !== NULL) {
+  // $pcount = count($pdat->procedures);
+  $OUTprocs = "";
+  foreach ($pdat->procedures as $sdata) {
+    $procedureid = uuid();
+    list($tmp) =
+      twigit(
+        [
+          "procedureid" => $procedureid,
+          "procedure" => $sdata,
+          "patientname" => $pdat->name
+        ],
+        "az-procedure"
+      );
+    /****** for later
+    $OUTprocs .= $tmp . "\n";
+    // echo "$tmp\n\n";
+    *******/
+  }
+  /****** for later
+  list($OUTprocedures) =
+    twigit(
+      [
+        // metas
+        "reportdate" => $maxfoundix,
+        "transmissionQuantity" => $pcount,
+        // structures
+        "provider" => $pdat->provider,
+        // CDA XML fragements
+        "recordTarget" => $OUTrt,
+        "participantresp" => $OUTp1,
+        "medicatieafspraken" => $OUTmeds
+      ],
+      "az-QUXX_xxxxxxxxx"
+    );
+    *******/
+}
+
 // === MCCI wrapper with CDA XML fragements inside ===
 $wrapperid = uuid();
 list($OUTCDA) =
@@ -237,11 +278,14 @@ list($OUTCDA) =
       "aicont" => $aicount,
       "acount" => $acount,
       "mcount" => $mcount,
+      "pcount" => $pcount,
       // CDA XML fragements
       "overdrachtconcerns" => $OUToverdrachtconcern,
       "allergieintoleranties" => $OUTallergiesintolerances,
       "alerts" => $OUTalerts,
-      "medications" => $OUTmedications
+      "medications" => $OUTmedications,
+      "procedures" => $OUTprocedures
+
     ],
     "az-mcci-wrapper"
   );

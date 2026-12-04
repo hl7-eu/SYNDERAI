@@ -448,7 +448,8 @@ $COMPONENTS["AZ"] = [
     'conditions',
     'allergiesintolerances',
     'encounters',
-    'medications'
+    'medications',
+    'procedures'
 ];
 
 $targetpats = count($SELPATIENT) > 0 ? count($SELPATIENT) : $SELCOUNT;

@@ -11,7 +11,7 @@
 %%CDA%% {# ── Section marker required by the CDA pre-processor ─────────────── #}
 
 <MCCI_IN200101 xmlns="urn:hl7-org:v3" xmlns:sdtc="urn:hl7-org:sdtc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-    <!-- overdrachtsconcerns: {{ ccount }}, allergieën/intoleranties: {{ aicount }}, alerts: {{ acount }}, medicatieafspraken: {{ mcount }} -->
+    <!-- overdrachtsconcerns: {{ ccount }}, allergieën/intoleranties: {{ aicount }}, alerts: {{ acount }}, medicatieafspraken: {{ mcount }}, verrichtingen: {{ pcount }}  -->
     <id root="2.16.840.1.113883.2.4.6.6.1.1" extension="{{ wrapperid }}"/>
     <creationTime value="{{ 'now' | date('YmdHis') }}"/>
     <versionCode code="NICTIZEd2005-Okt"/>
@@ -43,4 +43,6 @@
     {{ alerts | raw -}}
     {# medications #}
     {{ medications | raw -}}
+    {# procedures #}
+    {{ procedures | raw -}}
 </MCCI_IN200101>
