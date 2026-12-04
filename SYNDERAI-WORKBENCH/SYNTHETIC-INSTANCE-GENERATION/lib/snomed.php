@@ -190,11 +190,33 @@ function get_SNOMED_properties(string $c, string $hint = "no hints") {
     }
     
     if (200 === $code) {
-        $xml = simplexml_load_string($response);
+        $xml = @simplexml_load_string((string) $response);
 
         // Check whether the concept is active or retired
-        $cinfo      = $xml->xpath("/concept/@statusCode");
+        $cinfo      = $xml !== FALSE ? $xml->xpath("/concept/@statusCode") : [];
         $statusCode = isset($cinfo[0]) ? (string) $cinfo[0] : "";
+
+        if ($statusCode === "") {
+            // -----------------------------------------------------------------
+            // Stage 3 (unknown): concept not known to the terminology server.
+            // The server answers 200 with an empty record when a concept is
+            // not in the SNOMED CT edition it has loaded, e.g. a concept newer
+            // than that edition. This is not "outdated": the code is kept, the
+            // caller keeps its own display, and nothing is cached, so the code
+            // resolves normally once the server carries a newer edition.
+            // Before this stage an empty status was taken as inactive, the
+            // properties came back empty and several getters overwrote their
+            // code with "" (e.g. 466801000221109, 1371092009 in Dec 2026).
+            // -----------------------------------------------------------------
+            lognlsev(2, WARNING,
+                "......... SNOMED code $c not known to the terminology server (edition older than the concept?), " .
+                "code kept, terms: |$hint|");
+            registerMapMissing("SNOMED code $c not known to the terminology server, code kept: $hint");
+            $unknown               = $EMPTYPROPERTIES;
+            $unknown["code"]       = $c;
+            $unknown["unresolved"] = TRUE;
+            return $unknown;
+        }
 
         if ($statusCode === 'active') {
             // -----------------------------------------------------------------
