@@ -147,6 +147,17 @@ Usage: #inline
 
 * id = "{{ druginstanceid }}"
 
+{# Resolve a non-empty human label across SNOMED preferredTerm, SNOMED display, and RxNorm display #}
+{% if medication.snomed.preferredTerm is not empty %}
+{% set medlabel = medication.snomed.preferredTerm %}
+{% elseif medication.snomed.display is not empty %}
+{% set medlabel = medication.snomed.display %}
+{% elseif medication.rxnorm.display is not empty %}
+{% set medlabel = medication.rxnorm.display %}
+{% else %}
+{% set medlabel = "" %}
+{% endif %}
+
 {# SNOMED preferred; RxNorm fallback when SNOMED absent #}
 {% if medication.snomed.code is not empty %}
 * code.coding[+] = $sct#{{ medication.snomed.code }} "{{ medication.snomed.display }}"
@@ -155,8 +166,9 @@ Usage: #inline
 * code.coding[+] = $rxnorm#{{ medication.rxnorm.code }} "{{ medication.rxnorm.display }}"
 {% endif %}
 {% endif %}
-{# preferredTerm always set — no conditional guard, unlike eu-core #}
-* code.text = "{{ medication.snomed.preferredTerm }}"
+{% if medlabel is not empty %}
+* code.text = "{{ medlabel }}"
+{% endif %}
 
 {#
   formdisplay — same pattern as eu-core: empty string or ", <display>"
@@ -173,12 +185,19 @@ Usage: #inline
 * ingredient[0].isActive = true
 {% endif %}
 
+{# Narrative: avoid whitespace-only text.div which fails FHIR txt-2 #}
+{% set mednarrative = (medlabel ~ formdisplay)|trim %}
+{% if mednarrative is not empty %}
 * text.status = #generated
 * text.div = """
 <div xmlns="http://www.w3.org/1999/xhtml">
-{{ medication.snomed.preferredTerm }} {{ formdisplay }}
+{{ mednarrative }}
 </div>
 """
+{% else %}
+* text.status = #empty
+* text.div = "<div xmlns=\"http://www.w3.org/1999/xhtml\">intentionally left empty / not meaningful</div>"
+{% endif %}
 
 {#
   ── Instance 2: MedicationStatement ─────────────────────────────────────────
@@ -205,8 +224,9 @@ Usage: #inline
 {{ addHTML_tr() }}
 
 {# TD 1: medication name — no asNeeded suffix in this EPS variant #}
-* medicationReference = Reference(urn:uuid:{{ druginstanceid }}) "{{ medication.snomed.preferredTerm }}"
-{{ addHTML_td(medication.snomed.preferredTerm) }}
+* medicationReference = Reference(urn:uuid:{{ druginstanceid }}){% if medlabel is not empty %} "{{ medlabel }}"{% endif %}
+
+{{ addHTML_td(medlabel is not empty ? medlabel : "-") }}
 
 * subject = Reference(urn:uuid:{{ patient.instanceid }}) "{{ patient.name }}"
 
