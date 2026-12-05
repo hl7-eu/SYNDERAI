@@ -81,6 +81,11 @@ if ($PROCESSISH) {
       $snomedproperties = get_SNOMED_properties($snomed, $display);
       if ($snomedproperties["code"] !== $snomed && strlen($snomedproperties["code"]) > 0)
         $snomed = $snomedproperties["code"]; // this is a replacement
+      if (!isValidSnomedId($snomed)) {
+        lognlsev(1, ERROR, "......... +++ Dropping condition with invalid SNOMED CT identifier '$snomed' ($display)\n");
+        registerMapMissing("+++ Invalid SNOMED CT identifier '$snomed' ($display)");
+        continue;
+      }
       $display = strlen($snomedproperties['fullySpecifiedName']) > 0 ? $snomedproperties['fullySpecifiedName'] : $display;
       if (str_contains($display . " " . $snomedproperties['fullySpecifiedName'], "(disorder)")) {
         $active = strlen(trim($item[1])) === 0 ? '1' : '0';

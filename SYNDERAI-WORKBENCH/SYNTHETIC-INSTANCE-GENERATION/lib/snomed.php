@@ -79,6 +79,50 @@
  *                - "manufacturedDoseFormDisplay"  Dose-form human-readable label.
  *                All values are empty strings when the concept cannot be resolved.
  */
+/**
+ * Validate a SNOMED CT identifier (SCTID) using the Verhoeff check digit.
+ *
+ * A valid SCTID consists of 6 to 18 ASCII digits with no leading zero and a
+ * Verhoeff checksum equal to 0 (issue #131).
+ *
+ * @param  string $id  Candidate SNOMED CT concept identifier.
+ * @return bool        TRUE if syntactically valid and check digit matches.
+ */
+function isValidSnomedId(string $id): bool {
+    if (!preg_match('/^[1-9][0-9]{5,17}$/', $id)) {
+        return FALSE;
+    }
+    static $d = [
+        [0,1,2,3,4,5,6,7,8,9],
+        [1,2,3,4,0,6,7,8,9,5],
+        [2,3,4,0,1,7,8,9,5,6],
+        [3,4,0,1,2,8,9,5,6,7],
+        [4,0,1,2,3,9,5,6,7,8],
+        [5,9,8,7,6,0,4,3,2,1],
+        [6,5,9,8,7,1,0,4,3,2],
+        [7,6,5,9,8,2,1,0,4,3],
+        [8,7,6,5,9,3,2,1,0,4],
+        [9,8,7,6,5,4,3,2,1,0],
+    ];
+    static $p = [
+        [0,1,2,3,4,5,6,7,8,9],
+        [1,5,7,6,2,8,3,0,9,4],
+        [5,8,0,3,7,9,6,1,4,2],
+        [8,9,1,6,0,4,3,5,2,7],
+        [9,4,5,3,1,2,6,8,7,0],
+        [4,2,8,6,5,7,3,9,0,1],
+        [2,7,9,3,8,0,6,4,1,5],
+        [7,0,4,6,9,1,3,2,5,8],
+    ];
+    $c = 0;
+    $len = strlen($id);
+    for ($i = 0; $i < $len; $i++) {
+        $digit = (int) $id[$len - 1 - $i];
+        $c = $d[$c][$p[$i % 8][$digit]];
+    }
+    return $c === 0;
+}
+
 function get_SNOMED_properties(string $c, string $hint = "no hints") {
 
     // Canonical empty result — returned whenever resolution is not possible
@@ -106,6 +150,12 @@ function get_SNOMED_properties(string $c, string $hint = "no hints") {
     if ($c === "surprisingly") $c = "773996000"; // Transcatheter aortic valve implantation
     if ($c === "25132001") $c = "26212005"; // Replacement of aortic valve
     if ($c === "14442009") $c = "63697000"; // Cardiopulmonary bypass operation
+
+    // Verhoeff check digit gate: impossible SCTIDs can never exist in SNOMED CT (#131)
+    if (!isValidSnomedId($c)) {
+        lognlsev(2, ERROR, "......... +++ Invalid SNOMED CT identifier '$c' (failed Verhoeff check digit, hint: $hint)");
+        return $EMPTYPROPERTIES;
+    }
 
     // -------------------------------------------------------------------------
     // Stage 2: cache lookup snomed and snomed-replacements
