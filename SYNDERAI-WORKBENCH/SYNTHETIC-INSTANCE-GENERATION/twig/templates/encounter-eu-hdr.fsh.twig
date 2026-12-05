@@ -11,7 +11,7 @@
   PROFILE CONFORMANCE
     InstanceOf: EncounterEuHdr
     Fixed elements:
-      status : #completed (using full URI notation — see below)
+      status : #finished (using full URI notation — see below)
       class  : $v3-ActCode#IMP (inpatient)
 
   THREE-COLUMN HTML TABLE
@@ -22,10 +22,10 @@
   STATUS — FULL URI NOTATION
     Uniquely among the templates, encounter status uses a full URI rather than
     the short `#code` form:
-      * status = http://hl7.org/fhir/encounter-status#completed "completed"
-    This is valid FSH but differs from the `* status = #completed` pattern
-    used by all other templates. It may be required by the EncounterEuHdr
-    profile's binding strength or was an early authoring choice.
+      * status = http://hl7.org/fhir/encounter-status#finished "finished"
+    This is valid FSH and conforms to the required FHIR R4 EncounterStatus
+    value set (encounter-status-eu-hdr) where finished inpatient stays use
+    #finished.
 
   DATE RESOLUTION — DUAL FIELD NAMES WITH ?? COALESCING
     Encounter periods may be supplied under two different field name conventions
@@ -94,7 +94,7 @@
   └───────────────────────────────┴──────────┴──────────────────────────────────────────────┘
 
   CODESYSTEMS REFERENCED
-    http://hl7.org/fhir/encounter-status — #completed (full URI notation)
+    http://hl7.org/fhir/encounter-status — #finished (full URI notation)
     $v3-ActCode                          — #IMP (inpatient encounter class)
     $v3-ParticipationType                — #PPRF "primary performer"
     Reason and service type codesystem URIs — caller-supplied
@@ -128,7 +128,7 @@ Usage: #inline
   Note: status uses full URI notation (unique among all templates).
   class #IMP = inpatient encounter.
 #}
-* status = http://hl7.org/fhir/encounter-status#completed "completed"
+* status = http://hl7.org/fhir/encounter-status#finished "finished"
 * class = $v3-ActCode#IMP
 
 {#
