@@ -822,6 +822,9 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     $tmp = str_replace("#actuation",                 "#{actuation}",      $tmp);   // actuation
     $tmp = str_replace("#actuat",                    "#{actuation}",      $tmp);   // actuation
     $tmp = str_replace("#patch",                     "#{patch}",          $tmp);   // patch
+    $tmp = preg_replace('/#film(?![A-Za-z0-9_{}])/', "#{film}",           $tmp);   // film dose form (#132)
+    $tmp = preg_replace('/#vaginalring(?![A-Za-z0-9_{}])/', "#{ring}",    $tmp);   // vaginal ring dose form (#132)
+    $tmp = str_replace("#mcg",                       "#ug",               $tmp);   // non-UCUM microgram spelling (#132)
     $tmp = str_replace("#INR",                       "#{INR}",            $tmp);   // INR
     $tmp = str_replace("\$ucum#seconds",             "\$ucum#s",          $tmp);   // seconds
     $tmp = str_replace("#{score}",                   "#1",                $tmp);   // avoid warnings from #{...} codes
