@@ -80,9 +80,10 @@ if ($pdat->labobservations === NULL) {
          * 4066 cached files answering the previous question.
          */
         $labtestai = $labi["code"]["display"];
+        $obsAge = ageAtDate($pdat->birthdate ?? NULL, $ldate, $pdat->age);
         $md5 = refRangeCacheKey(
           $labi["code"]["code"], $labi["code"]["display"], $labi["valueunit"],
-          $pdat->age, $pdat->gender
+          $obsAge, $pdat->gender
         );
         $fai = inCACHE('referencerange', $md5);
         if ($fai !== FALSE) {
@@ -91,8 +92,8 @@ if ($pdat->labobservations === NULL) {
           $rr1 = json_decode($fai, TRUE);  // use json reference range from cache
         } else {
           // not in cache, ask AI
-          $AI = getAIReferenceRange($pdat->age, $pdat->gender, $labtestai,
-            $labi["valueunit"], refRangeAgeBand($pdat->age));
+          $AI = getAIReferenceRange($obsAge, $pdat->gender, $labtestai,
+            $labi["valueunit"], refRangeAgeBand($obsAge));
           /*
            * AI should return either JSON with low, high, unit and display upon Quantities reference ranges
            * or "text" upon Qualitative reference ranges, such as "Pale yellow - Yellow to amber"

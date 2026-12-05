@@ -145,6 +145,29 @@ function toCACHE($type, $key, $content) {
  *
  * @return string           The cache key (a file name under cache/referencerange/).
  */
+/**
+ * Compute patient age in whole years at a given clinical observation date.
+ *
+ * Uses the same Julian-year length (31 556 926 s) as synderai-v7.php when
+ * computing $pdat->age, clamped to >= 0. Falls back to $fallbackAge if either
+ * date is missing or cannot be parsed.
+ *
+ * @param  string|null $birthdate    Patient birth date (ISO 8601).
+ * @param  string|null $atDate       Observation / measurement date (ISO 8601).
+ * @param  int         $fallbackAge  Age to return if dates are unavailable.
+ * @return int                       Whole years of age at $atDate.
+ */
+function ageAtDate($birthdate, $atDate, $fallbackAge = 0) {
+    if (!empty($birthdate) && !empty($atDate)) {
+        $birthTs = strtotime((string) $birthdate);
+        $obsTs   = strtotime((string) $atDate);
+        if ($birthTs !== FALSE && $obsTs !== FALSE) {
+            return max(0, (int) floor(($obsTs - $birthTs) / 31556926));
+        }
+    }
+    return (int) $fallbackAge;
+}
+
 function refRangeCacheKey($loinc, $display, $unit, $age, $gender, $version = REFRANGE_CACHE_VERSION) {
     $band = refRangeAgeBand($age);
     return md5("v$version|$loinc|$display|$unit|$band|$gender");
