@@ -17,15 +17,24 @@ while (!feof($medicationshandle)) {
     // take condition if active
     if (strlen(trim($item[1])) === 0 and (strlen(trim($item[5])) > 0)) {
       $rxnorm = trim($item[5]);
+      $rxnormDisplayRaw = trim($item[6]);
+      // Normalize known invalid/mismatched Synthea CSV RXCUIs before mapping (#134)
+      if ($rxnorm === "833036" && stripos($rxnormDisplayRaw, "rivastigmine") !== FALSE) {
+        $rxnorm = "725021";
+        $rxnormDisplayRaw = "24 HR rivastigmine 0.192 MG/HR Transdermal System";
+      } elseif ($rxnorm === "1092710" && stripos($rxnormDisplayRaw, "carbidopa") !== FALSE) {
+        $rxnorm = "197444";
+        $rxnormDisplayRaw = "carbidopa 25 MG / levodopa 100 MG Oral Tablet";
+      }
       // var_dump($cfound);exit;
       $themap = map_concept($rxnorm, "cm-rxnorm-snomed-ct");
       lognl(3, sprintf(
         "......... %-10s %s",
         $rxnorm,
-        isset($themap["sourceDisplay"]) ? $themap["sourceDisplay"] : "???" . trim($item[6])
+        isset($themap["sourceDisplay"]) ? $themap["sourceDisplay"] : "???" . $rxnormDisplayRaw
       ));
       if ($themap !== NULL) {
-        $snomedproperties = get_SNOMED_properties($themap["code"], trim($item[6]));
+        $snomedproperties = get_SNOMED_properties($themap["code"], $rxnormDisplayRaw);
         if ($snomedproperties["code"] !== $themap["code"]) $themap["code"] = $snomedproperties["code"]; // this is a replacement
         $routecode = map_concept($themap["code"], "cm-medication-to-route-of-administration");  // get route code for this medication
         $cfound = [
@@ -63,17 +72,17 @@ while (!feof($medicationshandle)) {
         lognl(3, "............ " . "SNOMED " . $themap["code"] . " " . $themap["display"]);
 
       } else {
-        lognlsev(1, ERROR, "......... Cannot map RXNORM $rxnorm " . trim($item[6]));
-        registerMapMissing("......... Cannot map RXNORM $rxnorm " . trim($item[6]));
+        lognlsev(1, ERROR, "......... Cannot map RXNORM $rxnorm " . $rxnormDisplayRaw);
+        registerMapMissing("......... Cannot map RXNORM $rxnorm " . $rxnormDisplayRaw);
         $cfound = [
           "rxnorm" => [
             "code" => $rxnorm,
-            "display" => trim($item[6]),
+            "display" => $rxnormDisplayRaw,
           ],
           "snomed" => [
             "code" => "",
             "display" => "",
-            "preferredTerm" => trim($item[6]),
+            "preferredTerm" => $rxnormDisplayRaw,
           ],
           "activeIngredient" => [
             "code" => "",
@@ -115,12 +124,11 @@ while (!feof($medicationshandle)) {
         } else {
           lognl(3, "............ " . "Inventing appropiate dosage for " . $cfound["snomed"]["preferredTerm"]);
           // not in cache, ask AI if we have a medication as text
-          if ($themap) {
-
-          }
-          $themed = $snomedproperties["preferredTerm"];
-          if (strlen($themed) === 0)
+          $themed = $cfound["snomed"]["preferredTerm"];
+          if (strlen($themed) === 0 && isset($themap["display"]))
             $themed = $themap["display"];
+          if (strlen($themed) === 0)
+            $themed = $cfound["rxnorm"]["display"];
           $AI = getAIsuggestedMedicationDosage ($pdat->age, $pdat->gender, $conditions4ai, $themed);
           if (isset($AI['text'])) {
             // double check doseQuantity.system is mentioned if doseQuantity.code is present
