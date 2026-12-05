@@ -135,6 +135,20 @@ Usage: #inline
 * subject = Reference(urn:uuid:{{ patient.instanceid }}) "{{ patient.name }}"
 
 {#
+  ── Temporal context: effectiveDateTime and issued ──────────────────────────
+  effectiveDateTime captures the clinically relevant observation/specimen time;
+  issued records when the laboratory report was released (FHIR instant).
+#}
+{% set firstResult = results|first %}
+{% set diagEffective = (firstResult is not empty and firstResult.data.effective is not empty) ? firstResult.data.effective : composition.date %}
+{% if diagEffective is not empty %}
+* effectiveDateTime = "{{ diagEffective }}"
+{% endif %}
+{% if composition.date is not empty %}
+* issued = "{{ composition.date|date('Y-m-d\\TH:i:s\\Z') }}"
+{% endif %}
+
+{#
   ── Specimen references — plain UUID array ───────────────────────────────────
   specimenids contains UUID strings directly (not objects). Each entry
   is referenced as {{ s }} (no .instanceid property access).
