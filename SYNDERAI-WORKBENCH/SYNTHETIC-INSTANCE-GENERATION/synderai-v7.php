@@ -450,7 +450,8 @@ $COMPONENTS["AZ"] = [
     'conditions',
     'allergiesintolerances',
     'encounters',
-    'medications'
+    'medications',
+    'procedures'
 ];
 
 $targetpats = count($SELPATIENT) > 0 ? count($SELPATIENT) : $SELCOUNT;
@@ -882,13 +883,28 @@ foreach ($PATIENTS as $pdat) {
         " (ECI: " . $pdat->eci . ")...\n");
 
     /*
-     * HDR always requires an inpatient encounter.
-     * Mark the patient's preselection accordingly so the clinical story
-     * matcher will only return candidates that have inpatient encounters.
+     * REMOVED 2026-09-30 — the blanket inpatient preselection.
+     *
+     * This used to read:
+     *     if (in_array("HDR", $ARTIFACTS)) {
+     *         $pdat->preselected->inpatient = TRUE;
+     *     }
+     * It tested the artifact set of the WHOLE RUN, not the artifact being
+     * emitted, and it sat inside the per-patient loop. So "--artifacts EPS,LAB,HDR"
+     * restricted EVERY patient to one with an inpatient episode, and EPS, LAB and
+     * MPD inherited a filter that only HDR needs.
+     *
+     * Measured on EPS 4.0.1: 100% of its 250 patients had an inpatient encounter
+     * against 23% of the living population, which alone lifted apparent COPD
+     * prevalence from 5.5% to 24.8%. The cohort is now drawn for EPS, the
+     * flagship, and HDR is emitted for the patients whose data supports one -
+     * which the code below already handles, logging and continuing when it does
+     * not. The three artifacts still share one patient list.
+     *
+     * Consequence for run sizing: HDR yield is ~37% of the citizen-record list
+     * (measured 2026-09-30), so ~410 patients give ~150 HDR bundles alongside
+     * ~410 EPS and ~330 LAB.
      */
-    if (in_array("HDR", $ARTIFACTS)) {
-        $pdat->preselected->inpatient = TRUE;
-    }
 
     $findacandidaterounds = 10;  // maximum attempts to find a matching clinical story
     $matchcount           = 0;
@@ -1267,7 +1283,7 @@ foreach ($PATIENTS as $pdat) {
         if (!isset($pdat->procedures) or $pdat->procedures === NULL)
                 lognlsev(2, WARNING, "...... +++ Patient's clinical story candidate has missing procedures for a proper HDR, continuing anyway\n");
         if (!isset($pdat->inpatientencounters) or $pdat->inpatientencounters === NULL)
-                lognlsev(2, ERROR, "...... +++ Patient's clinical story candidate has missing inpatient encounters for a proper HDR, which is undesireable\n");
+                lognlsev(2, WARNING, "...... +++ Patient's clinical story candidate has missing inpatient encounters for a proper HDR, which is undesireable\n");
     }
     
     if ($pdat->match === NULL)
@@ -1750,7 +1766,7 @@ function emitFSH($pdat, $thisartifact) {
                 file_put_contents($fn, $OUTFSH);
             }
         } else
-            lognlsev(2, ERROR, "............ No hospital stay detectable, skipping HDR for this patient.");
+            lognlsev(2, WARNING, "............ No hospital stay detectable, skipping HDR for this patient.");
     }
 
     // =========================================================================
@@ -1954,13 +1970,13 @@ function emitFSH($pdat, $thisartifact) {
 
             // Optionally include an AI-generated lab conclusion as an annotation section
             if (isset($pdat->labconclusion["$thisroundate"])) {
-                $HTMLannotations  = "<tr><th>Conclusion and Recommendations based on this report and previous findings known to us</th></tr>";
+                $HTMLannotations  = "<tr><th>Conclusion and Recommendations based on this report and previous findings known to us: </th></tr>";
                 $HTMLannotations .= "<tr><td>" . $pdat->labconclusion["$thisroundate"] . "</td></tr>";
                 $sections['annotations'] = [
                     'title'   => 'Annotation comment',
                     'code'    => '$loinc#48767-8',
                     'display' => "Annotation comment [Interpretation] Narrative",
-                    'text'    => "<h3>Annotation</h3><table class='hl7__eu__lab__report'>$HTMLannotations</table>",
+                    'text'    => "<h3>Annotation</h3> <table class='hl7__eu__lab__report'>$HTMLannotations</table>",
                     'entries' => array()
                 ];
                 lognl(4, "......... Annotation (" . substr($thisroundate, 0, 10) . "): " .
