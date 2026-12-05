@@ -231,15 +231,17 @@ Usage: #inline
 * code.text = "{{ preferred }}"
 
 {#
-  ── TD 1: condition name ────────────────────────────────────────────────────
+  ── TD 1: condition name + clinicalStatus ───────────────────────────────────
   Gray for inactive; normal for active.
-  Note: no clinicalStatus FSH rule is emitted here or anywhere in this
-  template (differs from condition-eps which emits it co-located with TD 1).
+  clinicalStatus uses #resolved when inactive with an abatement end date,
+  #inactive when inactive without an end date, and #active otherwise.
 #}
 {% if inactive %}
 {{ addHTML_tdgray(preferred) }}
+* clinicalStatus = $condition-clinical#{{ condition.end is not empty ? 'resolved' : 'inactive' }}
 {% else %}
 {{ addHTML_td(preferred) }}
+* clinicalStatus = $condition-clinical#active
 {% endif %}
 
 {#

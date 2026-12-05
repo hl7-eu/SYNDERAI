@@ -165,6 +165,7 @@ Usage: #inline
   problems" code, plus a data-absent-reason on onsetDateTime.
   ══════════════════════════════════════════════════════════════════════════════
 #}
+* clinicalStatus = $condition-clinical#active
 * code.coding[0] = $sct#160245001 "No current problems or disability (situation)"
 * subject = Reference(urn:uuid:{{ patient.instanceid }}) "{{ patient.name }}"
 {# No onset date known — signal absence with data-absent-reason extension #}
@@ -218,7 +219,7 @@ Usage: #inline
 #}
 {% if inactive %}
 {{ addHTML_tdgray(preferred) }}
-* clinicalStatus = $condition-clinical#inactive
+* clinicalStatus = $condition-clinical#{{ condition.end is not empty ? 'resolved' : 'inactive' }}
 {% else %}
 {{ addHTML_td(preferred) }}
 * clinicalStatus = $condition-clinical#active
