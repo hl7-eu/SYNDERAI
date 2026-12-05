@@ -46,6 +46,7 @@ if ($PROCESSISH) {
   // *** get all random procedures for this candidate
   // ***
   $found = array();
+  $sexdropped = 0;
   lognl(1, "...... List of procedures for this patient\n");
   // open procedures
   
@@ -119,6 +120,13 @@ if ($PROCESSISH) {
         $reasondisplay = strlen($reasonproperties["fullySpecifiedName"]) > 0 ? $reasonproperties["fullySpecifiedName"] : $reasondisplay;
       }
 
+      // drop items that belong to the other sex (Synthea story defect, e.g. mammography for a man)
+      if (sexSpecificMismatch($pdat->gender, $snomeddisplay, $reasondisplay)) {
+        lognlsev(2, WARNING, "......... +++ dropped procedure $snomed $snomeddisplay ($reasondisplay) for $pdat->gender patient");
+        $sexdropped++;
+        continue;
+      }
+
       if (
         in_array($encounterid, $CLINICALPROCEDUREENCOUNTERS) and
         strlen($snomeddisplay) > 0
@@ -146,6 +154,8 @@ if ($PROCESSISH) {
     }
   }
   fclose($procedureshandle);
+  if ($sexdropped > 0)
+    lognlsev(1, WARNING, "......... $sexdropped procedure(s) dropped as not matching the patient's sex\n");
 
   if (count($found) === 0) {
     lognlsev(3, WARNING, "......... +++ No procedures found\n");
@@ -155,8 +165,6 @@ if ($PROCESSISH) {
     array_multisort(array_column($found, 'date'), SORT_DESC, $found); // sort by date and report
     $pdat->procedures = $found;
   }
-
-  lognl(1, "......... " . count($found) . " procedures for this patient\n");
 
   // if ($pdat->eci === "1298-659206-6") {var_dump($found);exit;}
 }

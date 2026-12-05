@@ -216,30 +216,13 @@ Usage: #inline
 * ingredient[0].isActive = true
 {% endif %}
 
-{# Resolve a non-empty human label across SNOMED preferredTerm, SNOMED display, and RxNorm display #}
-{% if medication.code.preferredTerm is not empty %}
-{% set medlabel = medication.code.preferredTerm %}
-{% elseif medication.code.display is not empty %}
-{% set medlabel = medication.code.display %}
-{% elseif medication.rxnorm.display is not empty %}
-{% set medlabel = medication.rxnorm.display %}
-{% else %}
-{% set medlabel = "" %}
-{% endif %}
-
-{# Minimal narrative: preferred term (or display/rxnorm fallback) plus dose form; #empty if blank (txt-2) #}
-{% set mednarrative = (medlabel ~ formdisplay)|trim %}
-{% if mednarrative is not empty %}
+{# Minimal narrative: preferred term (or display) plus dose form #}
 * text.status = #generated
 * text.div = """
 <div xmlns="http://www.w3.org/1999/xhtml">
-{{ mednarrative }}
+{{ medication.code.preferredTerm ?? medication.code.display }} {{ formdisplay }}
 </div>
 """
-{% else %}
-* text.status = #empty
-* text.div = "<div xmlns=\"http://www.w3.org/1999/xhtml\">intentionally left empty / not meaningful</div>"
-{% endif %}
 
 {#
   ── Instance 2: MedicationStatement ─────────────────────────────────────────
@@ -274,9 +257,8 @@ Usage: #inline
     Case 2 — CodeableConcept object: appends " - <display>" to the HTML name.
   The `med` local variable accumulates the full display string for HTML td 1.
 #}
-* medicationReference = Reference(urn:uuid:{{ druginstanceid }}){% if medlabel is not empty %} "{{ medlabel }}"{% endif %}
-
-{% set med = medlabel %}
+* medicationReference = Reference(urn:uuid:{{ druginstanceid }}) "{{ medication.code.preferredTerm ?? medication.code.display }}"
+{% set med = medication.code.preferredTerm ?? medication.code.display %}
 {% if medication.asNeeded is not empty %}
 {% if medication.asNeeded == "true" %}
 {% set med = med ~ " - as needed" %}
@@ -296,6 +278,11 @@ Usage: #inline
 {% if medication.start is not empty %}
 * effectivePeriod.start = "{{ medication.start }}"
 {{ addHTML_tdnb(medication.start) }}
+{% elseif medication.startUnknown is defined and medication.startUnknown %}
+{# start not known (Synthea recorded the day of birth) #}
+* effectivePeriod.extension.url = "http://hl7.org/fhir/StructureDefinition/data-absent-reason"
+* effectivePeriod.extension.valueCode = #unknown
+{{ addHTML_td("unknown") }}
 {% else %}
 {{ addHTML_td("-") }}
 {% endif %}

@@ -1,4 +1,4 @@
-# KH 20250512 20250901 20260309
+# KH 20250512 20250901 20260309 20261205 (--novalidate via SYNDERAI_NOVALIDATE=1)
 # copy artifacts Bundles from PEX to the associated master copy FSH input
 # run sushi
 # copy results and
@@ -55,19 +55,28 @@ rm -rf _convert_${ARTIFACT}_done.txt
 cd $SIC
 nohup sh synderai-convert-j2x.sh ${ARTIFACT} > _convert_${ARTIFACT}_log.txt 2>&1 &
 
-echo "Post-processing IV: Validating all instances for ${ARTIFACT}  (as background task)"
-# home
-# this batch will produce a file named _validate_${ARTIFACT}_done.txt as a semphore, later wait for it...
-rm -rf _validate_${ARTIFACT}_done.txt
-cd $SIC
-# this batch will log to a file named _validate_${ARTIFACT}_log.txt as a semaphore
-# when finished the batch renames the file to _validate_${ARTIFACT}_done.txt to indicate finish
-nohup sh synderai-validate-fjv.sh ${ARTIFACT} > _validate_${ARTIFACT}_log.txt 2>&1 &
-
 # now wait for all semphore files to appear until finish and exit
 V=""
 C=""
-while [ "$V" = "" ] | [ "$C" = "" ]
+
+if [ "${SYNDERAI_NOVALIDATE:-0}" = "1" ]
+then
+    # synderai-v7.php --novalidate: SUSHI and conversion only
+    echo "Post-processing IV: Validation skipped for ${ARTIFACT} (--novalidate)"
+    V="V"
+else
+    echo "Post-processing IV: Validating all instances for ${ARTIFACT}  (as background task)"
+    # home
+    # this batch will produce a file named _validate_${ARTIFACT}_done.txt as a semphore, later wait for it...
+    rm -rf _validate_${ARTIFACT}_done.txt
+    cd $SIC
+    # this batch will log to a file named _validate_${ARTIFACT}_log.txt as a semaphore
+    # when finished the batch renames the file to _validate_${ARTIFACT}_done.txt to indicate finish
+    nohup sh synderai-validate-fjv.sh ${ARTIFACT} > _validate_${ARTIFACT}_log.txt 2>&1 &
+fi
+
+# wait until both semaphores are there ("||", a "|" here only tested the second one)
+while [ "$V" = "" ] || [ "$C" = "" ]
 do
     echo "... waiting for semaphores to finish..."
     if [ -f _validate_${ARTIFACT}_done.txt ]

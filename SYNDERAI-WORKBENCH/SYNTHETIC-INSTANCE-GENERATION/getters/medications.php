@@ -7,6 +7,8 @@
 $pdat->medications = NULL;
 $medicationshandle = @fopen(SYNTHEADIR . "/medications.csv", "r");
 $found = array();
+$birthmeddropped = 0;
+$birthmedunknown = 0;
 lognl (1, "...... List of medications for this patient\n");
 rewind($medicationshandle);
 while (!feof($medicationshandle)) {
@@ -105,7 +107,22 @@ while (!feof($medicationshandle)) {
           "sectionentryslicename" => "medicationStatementOrRequest"
         ];
       }
-              
+
+      // Synthea starts some drugs on the day of birth: drop children's formulations
+      // for adults, otherwise keep the drug with an unknown start date
+      if ($cfound["start"] === $pdat->birthdate && $pdat->age >= 1) {
+        $medtext = $cfound["snomed"]["preferredTerm"] . " " . $rxnormDisplayRaw;
+        if ($pdat->age >= 18 && preg_match(PAEDIATRIC_FORMULATION, $medtext) === 1) {
+          lognlsev(2, WARNING, "......... +++ dropped children's formulation started at birth: " . $cfound["snomed"]["preferredTerm"]);
+          $birthmeddropped++;
+          continue;
+        }
+        lognlsev(2, WARNING, "......... +++ start date at birth set to unknown: " . $cfound["snomed"]["preferredTerm"]);
+        $cfound["start"] = "";
+        $cfound["startUnknown"] = TRUE;
+        $birthmedunknown++;
+      }
+
       // using AI: add condition as their displays for appropriate dosage findings
       if (USE_AI) {
         $conditions4ai = "";
@@ -176,6 +193,8 @@ if (count($found) === 0) {
   $pdat->medications = $found;
 }
 
+if ($birthmeddropped + $birthmedunknown > 0)
+  lognlsev(1, WARNING, "......... medications started at birth: $birthmeddropped dropped, $birthmedunknown with unknown start\n");
 lognl(1, "......... " . count($found) . " of medications for this patient\n");
 
 ?>

@@ -831,5 +831,23 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     $tmp = str_replace("#{nominal}",                 "#1",                $tmp);   // avoid warnings from #{...} codes
     $tmp = str_replace("#Specific Gravity",          "#1 \"Specific Gravity\"",$tmp);  // avoid warnings from #{...} codes
 
+    // Extensions the model invents without a url, e.g.
+    //   * dosage.doseAndRate.doseQuantity.extension[0].valueString = "40 mg"
+    // fail in SUSHI (extension.url has minimum cardinality 1). Every extension
+    // rule whose extension has no url rule in the same snippet is dropped.
+    $extkey = function ($path) { return preg_replace('/\[[^\]]*\]$/', '', $path); };
+    $lines = explode("\n", $tmp);
+    $withurl = [];
+    foreach ($lines as $l) {
+        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.url\s*=/', $l, $m))
+            $withurl[$extkey($m[1])] = TRUE;
+    }
+    $lines = array_filter($lines, function ($l) use ($withurl, $extkey) {
+        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.(?!url\b)/', $l, $m))
+            return isset($withurl[$extkey($m[1])]);
+        return TRUE;
+    });
+    $tmp = implode("\n", $lines);
+
     return $tmp;
 }

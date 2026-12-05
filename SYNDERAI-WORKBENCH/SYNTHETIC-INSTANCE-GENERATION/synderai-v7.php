@@ -81,6 +81,7 @@
  *                             Looks in the current directory first, then in
  *                             STATSDIR if not found.
  *   --nopost                 Prevents from running post-processing (only emits FSH)
+ *   --novalidate             Post-processing runs SUSHI only, no validation
  *   --help                   Shows this page
  *
  * ============================================================================
@@ -188,8 +189,37 @@
 // INITIALISATION
 // ============================================================================
 
-$THISSCRIPTVERSION = "7.5.3";
-$THISSCRIPTYEARMONTH = "2026-08";
+/*
+ * Versioning: every change to this script bumps the version.
+ *   MINOR (7.x.0) for new or changed behaviour, PATCH (7.x.y) for fixes only;
+ *   $THISSCRIPTYEARMONTH is set to the month of the change.
+ *
+ * 7.7.1 (2026-12)
+ *   - AI dosage FSH: extension rules without an extension url are dropped
+ *     (SUSHI: doseQuantity.extension.url minimum cardinality 1) (lib/ai-utils.php)
+ *
+ * 7.7.0 (2026-12)
+ *   - Medications that Synthea starts on the day of birth: children's
+ *     formulations are dropped for adults, other drugs keep an unknown start
+ *     (data-absent-reason) instead of the birthdate
+ *   - New option --novalidate: post-processing runs SUSHI only
+ *     (SYNDERAI_NOVALIDATE=1 for synderai-make-fhir.sh)
+ *
+ * 7.6.1 (2026-12)
+ *   - Procedures that belong to the other sex are dropped (mammography or
+ *     pregnancy counselling in male stories, prostate items in female ones)
+ *
+ * 7.6.0 (2026-12)
+ *   - Story matching by birthdate window, patient takes the story's birthdate;
+ *     guard against clinical dates before birth; re-run fallback (#173)
+ *   - Countries without provider data are dropped at load instead of being
+ *     relocated to Germany (#175)
+ *   - SNOMED codes unknown to the terminology server are kept (#174, lib)
+ *   - Restored after overwrite: no blanket inpatient preselection for HDR,
+ *     'procedures' in AZ components, HDR log severities, LAB annotation text
+ */
+$THISSCRIPTVERSION = "7.7.1";
+$THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */
 ini_set('memory_limit', '10G');
@@ -213,6 +243,7 @@ include_once("lib/ish-parser.php");
 include_once("lib/hdr-vitalsigns.php");
 include_once("lib/clinical-story-matcher.php");
 include_once("lib/candidate-birthdates.php");
+include_once("lib/sex-specific.php");
 include_once("lib/bsn.php");
 include_once("lib/filter-and-adapt-conditions.php");
 include_once("lib/report-date.php");
@@ -268,6 +299,13 @@ $STORYFOR = array();
  */
 $PERFORMPOSTPROCESSING = TRUE;
 
+/**
+ * @var bool $PERFORMVALIDATION default TRUE
+ * FALSE (--novalidate): post-processing runs SUSHI only; passed to
+ * synderai-make-fhir.sh as environment variable SYNDERAI_NOVALIDATE=1
+ */
+$PERFORMVALIDATION = TRUE;
+
 /* Announce the script version */
 lognl(1, "SYNDERAI $THISSCRIPTVERSION as of $THISSCRIPTYEARMONTH");
 
@@ -282,6 +320,7 @@ lognl(1, "SYNDERAI $THISSCRIPTVERSION as of $THISSCRIPTYEARMONTH");
 //   --ish                      Enable ISH file import (flag, no value)
 //   --rerun     <file>         Path to statistics file for a re-run
 //   --nopost                   Prevents post-processing (only emits FSH)
+//   --novalidate               Post-processing runs SUSHI only, no validation
 //   --help                     Help page
 // ============================================================================
 
@@ -293,6 +332,7 @@ $longOpts = array(
     "ish",          // flag: also process manually crafted HDR ISH files
     "rerun:",       // required value: path to statistics file for a re-run
     "nopost",       // flag: prevents post-processing (only emits FSH)
+    "novalidate",   // flag: post-processing without validation (SUSHI only)
     "help",         // flag: show help page and exit
 );
 
@@ -345,6 +385,8 @@ foreach ($options as $opt => $val) {
         $PROCESSISH = TRUE;
     } elseif ($opt === 'nopost') {
         $PERFORMPOSTPROCESSING = FALSE;
+    } elseif ($opt === 'novalidate') {
+        $PERFORMVALIDATION = FALSE;
     } elseif ($opt === 'rerun') {
         // Resolve the statistics file path: check current directory first,
         // then STATSDIR. Load all ECI/storyid pairs if the file is found.
@@ -397,6 +439,7 @@ SYNDERAI command line options
                               Looks in the current directory first, then in
                               STATSDIR if not found.
     --nopost                 Prevents post-processing (only emits FSH)
+    --novalidate             Post-processing runs SUSHI only, no validation
     --help                   Shows this page
 
 HELP;
@@ -1552,10 +1595,11 @@ if (count($STORIESWITHOUTBIRTHDATE) > 0) {
 // ============================================================================
 
 if ($TOTALEXAMPLEFILES > 0 and $PERFORMPOSTPROCESSING) {
-    lognl(1, "*** Phase II: post-processing by creating FHIR from FSH and copy results");
+    lognl(1, "*** Phase II: post-processing by creating FHIR from FSH and copy results" .
+        ($PERFORMVALIDATION ? "" : " (SUSHI only, validation disabled)"));
     foreach ($ARTIFACTS as $a) {
         if (is_file("synderai-make-fhir.sh")) {
-            $result = liveExecuteCommand("sh synderai-make-fhir.sh $a");
+            $result = liveExecuteCommand(($PERFORMVALIDATION ? "" : "SYNDERAI_NOVALIDATE=1 ") . "sh synderai-make-fhir.sh $a");
             if ($result['exit_status'] === 0) {
                 lognlsev(1, SUCCESS, "... post-processing for $a succeeded");
             } else {
