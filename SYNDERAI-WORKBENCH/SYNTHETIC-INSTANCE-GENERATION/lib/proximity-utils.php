@@ -110,12 +110,13 @@ function getClosestProvider($pcountry, $platitude, $plongitude, $providertype) {
     // Normalise the country input to a consistent code + full name pair
     list($eucountrycode, $eucountryname) = unifyCountryCodeName($pcountry);
 
+    // No supported country, no provider list: unifyCountryCodeName() has logged it
+    if ($eucountrycode === "") return NULL;
+
     // Validate provider type; fall back to primary_care_facilities if unknown.
-    // NOTE: the fallback line below uses === (comparison) instead of = (assignment)
-    // and therefore does NOT actually reset $providertype — this is a known bug.
     if (!($providertype === "hospitals" or $providertype === "primary_care_facilities")) {
-        lognlsev(0, ERROR, "......... +++ Provider type $providertype not allowed.\n");
-        $providertype === "primary_care_facilities";  // BUG: should be = not ===
+        lognlsev(0, ERROR, "......... +++ Provider type $providertype not allowed, using primary_care_facilities.\n");
+        $providertype = "primary_care_facilities";
     }
 
     // -------------------------------------------------------------------------

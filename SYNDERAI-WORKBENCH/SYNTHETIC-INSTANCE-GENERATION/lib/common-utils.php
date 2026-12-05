@@ -410,8 +410,12 @@ function consoleColor($c) {
  * constant (an associative array of the form ["it" => "Italy", ...]).
  * Matching is case-insensitive.
  *
- * If the input is not found in VALID_INTL_COUNTRIES, the function silently
- * defaults to Germany ("de" / "Germany").
+ * If the input is not found in VALID_INTL_COUNTRIES, the function logs an
+ * ERROR and returns an empty code with the input as name. It used to default
+ * silently to Germany, which gave e.g. Latvian addresses the country Germany
+ * and a German primary care provider hundreds of kilometres away. Patients
+ * from unsupported countries are dropped when the demographics are loaded
+ * (see supportedCountryCode()), so this path should not be reached.
  *
  * @param  string $countrycodeorname  An ISO 3166-1 alpha-2 code or a full country name.
  *
@@ -419,23 +423,32 @@ function consoleColor($c) {
  *                Example: ["it", "Italy"]
  */
 function unifyCountryCodeName($countrycodeorname) {
-    $countrycodeorname = strtolower($countrycodeorname);
+    $eucountrycode = supportedCountryCode($countrycodeorname);
 
-    if (array_key_exists($countrycodeorname, VALID_INTL_COUNTRIES)) {
-        // Input is already a recognised country code
-        $eucountrycode = $countrycodeorname;
-        $eucountryname = VALID_INTL_COUNTRIES[$countrycodeorname];
-    } elseif (in_array($countrycodeorname, array_map('strtolower', VALID_INTL_COUNTRIES))) {
-        // Input is a country name — reverse-look up its code
-        $eucountrycode = array_search($countrycodeorname, array_map('strtolower', VALID_INTL_COUNTRIES));
-        $eucountryname = VALID_INTL_COUNTRIES[$eucountrycode];
-    } else {
-        // Unknown input — fall back to Germany
-        $eucountrycode = "de";
-        $eucountryname = "Germany";
+    if ($eucountrycode === NULL) {
+        // Unknown input — no silent fallback, see docblock
+        lognlsev(1, ERROR, "......... +++ Country '$countrycodeorname' is not in VALID_INTL_COUNTRIES, no country code assigned");
+        return ["", (string) $countrycodeorname];
     }
 
-    return [$eucountrycode, $eucountryname];
+    return [$eucountrycode, VALID_INTL_COUNTRIES[$eucountrycode]];
+}
+
+/**
+ * Return the VALID_INTL_COUNTRIES code for a country code or name, or NULL.
+ *
+ * Case-insensitive; accepts an ISO 3166-1 alpha-2 code ("LV", "de") or a
+ * country name ("Czechia"). Does not log, so it can be used as a filter.
+ *
+ * @param  string|null $countrycodeorname
+ * @return string|null  Lower-case code such as "de", or NULL if not supported
+ */
+function supportedCountryCode($countrycodeorname) {
+    $c = strtolower(trim((string) $countrycodeorname));
+    if ($c === "") return NULL;
+    if (array_key_exists($c, VALID_INTL_COUNTRIES)) return $c;
+    $code = array_search($c, array_map('strtolower', VALID_INTL_COUNTRIES), TRUE);
+    return $code === FALSE ? NULL : $code;
 }
 
 /**

@@ -3,7 +3,7 @@
 /* __ input files from synthea and check __ */
 define("SYNTHETICDATA",            "../SYNTHETIC-DATA");
 define("SYNTHEADIR",               SYNTHETICDATA . "/synthea_sample_data_generated202610");
-define("SYNTHEAINTL",              SYNTHETICDATA . "/synthea-international-202610");
+define("SYNTHEAINTL",              SYNTHETICDATA . "/synthea-international-202612");
 define("MAPPINGS",                 "../MAPPINGS");
 
 define("EUROPEDEMOGRAPHICS",       SYNTHETICDATA . "/25_tipster_eu_demographics_nuts2_v50.tsv");
@@ -37,7 +37,6 @@ define("VALID_INTL_COUNTRIES",
     "at" => "Austria",
     "be" => "Belgium",
     "bg" => "Bulgaria",
-    "cz" => "Czech Republic",
     "cz" => "Czechia",
     "de" => "Germany",
     "dk" => "Denmark",
@@ -60,7 +59,19 @@ define("VALID_INTL_COUNTRIES",
     "ro" => "Romania",
     "se" => "Sweden",
     "si" => "Slovenia",
-    "sk" => "Slovakia"
+    "sk" => "Slovakia",
+
+    "al" => "Albania",
+    "ch" => "Switzerland",
+    "cy" => "Cyprus",
+    "is" => "Iceland",
+    "li" => "Liechtenstein",
+    "lv" => "Latvia",
+    "me" => "Montenegro",
+    "mk" => "North Macedonia",
+    "mt" => "Malta",
+    "rs" => "Serbia"
+
   ]
 );
 

@@ -21,6 +21,10 @@
  *      with the demographics record. Clinical dates stay as Synthea made them,
  *      so the timeline and the document date remain consistent.
  *   3. assertNoClinicalDatesBeforeBirth() counts any remaining violations.
+ *   4. Re-runs: a replayed story without a birthdate in patients.csv keeps the
+ *      demographics birthdate and is reported (ERROR per patient, summary at
+ *      the end), instead of stopping the run. storyInCandidates() tells whether
+ *      the story is missing from the Synthea output altogether.
  */
 
 
@@ -116,4 +120,29 @@ function assertNoClinicalDatesBeforeBirth($pdat) {
         if (isset($pdat->$prop) and $pdat->$prop !== NULL) $walk($pdat->$prop, $prop);
     }
     return [$count, $examples];
+}
+
+
+/**
+ * Is a story ID present in the clinical candidates file (SYNTHEAPATIENTSTRATA)?
+ *
+ * Used only for the re-run diagnostics. The file is read once, on first use,
+ * with its own handle, so the matcher's open handle is not disturbed.
+ *
+ * @param  string $storyid
+ * @return bool
+ */
+function storyInCandidates($storyid) {
+    static $ids = NULL;
+    if ($ids === NULL) {
+        $ids = array();
+        $h = @fopen(SYNTHEAPATIENTSTRATA, "r");
+        if ($h !== FALSE) {
+            while (($row = fgetcsv($h, 10000, ",", '"', '\\')) !== FALSE) {
+                if (isset($row[0])) $ids[trim($row[0])] = TRUE;
+            }
+            fclose($h);
+        }
+    }
+    return isset($ids[trim($storyid)]);
 }

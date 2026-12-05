@@ -511,6 +511,7 @@ foreach ($DESIREDFILES as $f) {
 $preselectionineffect = FALSE;
 
 $patienthandle = fopen(EUROPEDEMOGRAPHICS, "r");
+$UNSUPPORTEDCOUNTRIES = array();  // "CC Name" => rows dropped, country not in VALID_INTL_COUNTRIES
 $row           = 0;
 $PATIENTS      = array();
 $arnames       = array();
@@ -549,6 +550,24 @@ while (($csvline = fgetcsv($patienthandle, NULL, "\t", '"', '\\')) !== FALSE) {
     }
 
     if ($candiate) {
+        // Only countries with provider data in synthea-international
+        // (VALID_INTL_COUNTRIES). Others used to fall back to Germany silently.
+        // by header name, positions 13/7 as in the --countries filter if absent
+        $cname = $candiate["country"] ?? ($csvline[13] ?? "");
+        $ccode = $candiate["countrycode"] ?? ($csvline[7] ?? "");
+        $vcode = supportedCountryCode($cname) ?? supportedCountryCode($ccode);
+        if ($vcode === NULL) {
+            $key = strtoupper($ccode) . " " . $cname;
+            $UNSUPPORTEDCOUNTRIES[$key] = ($UNSUPPORTEDCOUNTRIES[$key] ?? 0) + 1;
+            $candiate = NULL;
+        } else {
+            // canonical name, so unifyCountryCodeName() resolves it later even
+            // when the row spells it differently (e.g. "Czech Republic" + CZ)
+            $candiate["country"] = VALID_INTL_COUNTRIES[$vcode];
+        }
+    }
+
+    if ($candiate) {
         $candiate["preselected"]["inpatient"] = FALSE;  // default: not required to be an inpatient
         $candiate["given"] = [$candiate["given"]];      // correct given to be an array
         $PATIENTS[] = $candiate;
@@ -556,6 +575,13 @@ while (($csvline = fgetcsv($patienthandle, NULL, "\t", '"', '\\')) !== FALSE) {
 }
 fclose($patienthandle);
 lognlsev(1, SUCCESS, "... patient list - EU demographics" . ($preselectionineffect ? " (pre-selections in effect): " : ": ") . count($PATIENTS) . " found");
+if (count($UNSUPPORTEDCOUNTRIES) > 0) {
+    ksort($UNSUPPORTEDCOUNTRIES);
+    $unsupportedlist = array();
+    foreach ($UNSUPPORTEDCOUNTRIES as $k => $n) $unsupportedlist[] = "$k: $n";
+    lognlsev(1, WARNING, "... " . array_sum($UNSUPPORTEDCOUNTRIES) . " demographics rows dropped, country without provider data " .
+        "(not in VALID_INTL_COUNTRIES): " . implode(", ", $unsupportedlist));
+}
 
 
 // ============================================================================
@@ -818,6 +844,7 @@ $clinicalcandidateshandle = fopen(SYNTHEAPATIENTSTRATA, "r");
  */
 if (!defined("MATCH_BIRTHDATE_WINDOWS")) define("MATCH_BIRTHDATE_WINDOWS", [183, 365, 730]);
 $CANDIDATEBIRTHDATES = array();
+$STORIESWITHOUTBIRTHDATE = array();  // re-run only: ECI + story ID without a birthdate in patients.csv
 if (!$PROCESSISH and count($PATIENTS) > 0) {
     $CANDIDATEBIRTHDATES = loadCandidateBirthdates(SYNTHEADIR . "/patients.csv");
     if ($CANDIDATEBIRTHDATES === NULL or count($CANDIDATEBIRTHDATES) === 0)
@@ -962,11 +989,34 @@ foreach ($PATIENTS as $pdat) {
     // -------------------------------------------------------------------------
     if (!$PROCESSISH) {
         $storybirth = $CANDIDATEBIRTHDATES[trim($candid)] ?? NULL;
-        if ($storybirth === NULL) {
-            lognlsev(1, FATAL, "... +++ No birthdate for clinical story $candid in patients.csv");
-        }
         $pdat->birthdatedemographics = $pdat->birthdate;
         $pdat->agedemographics       = $pdat->age;
+        if ($storybirth === NULL and $ISARERUN) {
+            // A re-run replays story IDs from an earlier statistics file. Such a
+            // story may be missing from the current Synthea patients.csv, e.g.
+            // when the Synthea output was regenerated since that run. The run
+            // continues with the demographics birthdate (the pre-patch
+            // behaviour for this one patient); the guard after the getters then
+            // reports any clinical date before birth. Listed again at the end.
+            $instrata = storyInCandidates($candid);
+            if (!$instrata) {
+                // The story is gone from the Synthea output altogether: there
+                // is no clinical data to replay, and the getters are not built
+                // for an empty story (count() on NULL in conditions.php). Skip
+                // the patient; it is listed again at the end of the run.
+                lognlsev(1, ERROR, "... +++ Clinical story $candid is neither in patients.csv nor in the clinical " .
+                    "candidates file, patient " . $pdat->eci . " skipped\n");
+                $STORIESWITHOUTBIRTHDATE[] = $pdat->eci . " " . $candid . " (story missing, skipped)";
+                continue;
+            }
+            lognlsev(1, ERROR, "... +++ No birthdate for clinical story $candid in patients.csv, " .
+                "keeping demographics birthdate " . $pdat->birthdate . "\n");
+            $STORIESWITHOUTBIRTHDATE[] = $pdat->eci . " " . $candid . " (demographics birthdate kept)";
+            $storybirth = $pdat->birthdate;
+        } else if ($storybirth === NULL) {
+            // Normal mode matches on candidate birthdates, so this cannot happen
+            lognlsev(1, FATAL, "... +++ No birthdate for clinical story $candid in patients.csv");
+        }
         if ($storybirth !== $pdat->birthdate) {
             lognl(2, "...... Birthdate taken from clinical story: $storybirth (demographics: " . $pdat->birthdate .
                 ", gap " . birthdateGapDays($storybirth, $pdat->birthdate) . " days)\n");
@@ -1470,6 +1520,12 @@ foreach ($PATIENTS as $pdat) {
 
 /* Close the clinical candidates file after the patient loop */
 fclose($clinicalcandidateshandle);
+
+if (count($STORIESWITHOUTBIRTHDATE) > 0) {
+    lognlsev(1, ERROR, "... +++ " . count($STORIESWITHOUTBIRTHDATE) .
+        " re-run patient(s) without a story birthdate in patients.csv: " .
+        implode("; ", $STORIESWITHOUTBIRTHDATE));
+}
 
 
 // ============================================================================

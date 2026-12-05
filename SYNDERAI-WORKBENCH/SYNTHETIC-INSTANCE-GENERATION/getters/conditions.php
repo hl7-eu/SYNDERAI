@@ -124,7 +124,8 @@ if ($PROCESSISH) {
     // make $pdat->conditions the new $filteredConditions for proper EPS condition emission
     $pdat->conditions = filterAndAdaptConditions($pdat->allconditions);
   }
-  lognl(1, "......... " . count($pdat->conditions) . " conditions found for this patient");
+  // conditions is NULL when the story has no condition at all (count(NULL) is a TypeError in PHP 8)
+  lognl(1, "......... " . (is_array($pdat->conditions) ? count($pdat->conditions) : 0) . " conditions found for this patient");
 }
 
 
