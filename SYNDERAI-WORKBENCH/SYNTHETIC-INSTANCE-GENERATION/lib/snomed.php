@@ -142,7 +142,7 @@ function get_SNOMED_properties(string $c, string $hint = "no hints") {
     if (strlen($c) === 0) return $EMPTYPROPERTIES;
 
     // temporary shortcut patches from validation marathon
-    if ($c === "66348005") $c = "386216000";  // Childbirth
+    if ($c === "66348005") $c = "236973005";  // Delivery procedure (procedure)
     if ($c === "308113008") $c = "282290005"; // Review of imaging findings
     if ($c === "281790002") $c = "281790008"; // Intravenous antibiotic therapy
     if ($c === "281790004") $c = "281790008"; // Intravenous antibiotic therapy
