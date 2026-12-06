@@ -194,6 +194,11 @@
  *   MINOR (7.x.0) for new or changed behaviour, PATCH (7.x.y) for fixes only;
  *   $THISSCRIPTYEARMONTH is set to the month of the change.
  *
+ * 7.7.2 (2026-12)
+ *   - Report date (Composition.date) also covers vital signs, allergies/intolerances,
+ *     care plans and devices (#183)
+ *   - Synthetic intolerance 1343356001 gets an unknown onset instead of the run date (#183)
+ *
  * 7.7.1 (2026-12)
  *   - AI dosage FSH: extension rules without an extension url are dropped
  *     (SUSHI: doseQuantity.extension.url minimum cardinality 1) (lib/ai-utils.php)
@@ -218,7 +223,7 @@
  *   - Restored after overwrite: no blanket inpatient preselection for HDR,
  *     'procedures' in AZ components, HDR log severities, LAB annotation text
  */
-$THISSCRIPTVERSION = "7.7.1";
+$THISSCRIPTVERSION = "7.7.2";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */

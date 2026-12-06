@@ -96,12 +96,12 @@ if (rand(0,100) > 94) {
       "display" => "Inadequate digital access affecting health care"
     ],
     "preferredTerm" => "Inadequate digital access affecting health care",
-    "start" => date('Y-m-d'),
+    "start" => "",   // onset unknown: the run date would postdate the report date (#183)
     "end" => "",
     "type" => "intolerance",
     "category" => "environment"
   ];
-  lognl(3, "......... 1343356001 (Inadequate digital access affecting health care) at " . date('Y-m-d') . "\n");
+  lognl(3, "......... 1343356001 (Inadequate digital access affecting health care), onset unknown\n");
 }
 
 if (count($found) === 0) {
