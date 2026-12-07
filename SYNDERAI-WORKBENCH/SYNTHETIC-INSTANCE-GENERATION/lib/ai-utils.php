@@ -849,5 +849,21 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     });
     $tmp = implode("\n", $lines);
 
+    // Timing.repeat.countMax without count violates FHIR R4 tim-8
+    // ("countMax.empty() or count.exists()"), rejected by Aidbox and Medplum (#185),
+    // e.g. nitroglycerin "every 5 minutes, at most 3 times". countMax is read as
+    // the upper bound of a range, so count = 1 is added in front of it.
+    $lines = explode("\n", $tmp);
+    $out = [];
+    foreach ($lines as $l) {
+        if (preg_match('/^\*\s+(\S*?timing\.repeat\.)countMax\s*=/', $l, $m)) {
+            $countrx = '/^\*\s+' . preg_quote($m[1], '/') . 'count\s*=/';
+            if (count(preg_grep($countrx, $lines)) === 0)
+                $out[] = "* " . $m[1] . "count = 1";
+        }
+        $out[] = $l;
+    }
+    $tmp = implode("\n", $out);
+
     return $tmp;
 }
