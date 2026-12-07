@@ -23,7 +23,7 @@
  * behaviour, PATCH (7.x.y) for fixes; $THISSCRIPTYEARMONTH is the month of the
  * change. Each version is described in the changelog of README.md.
  */
-$THISSCRIPTVERSION = "7.8.4";
+$THISSCRIPTVERSION = "7.8.5";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */

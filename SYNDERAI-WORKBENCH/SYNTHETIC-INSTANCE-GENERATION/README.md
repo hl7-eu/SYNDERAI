@@ -162,6 +162,9 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.8.5 (2026-12)
+- `synderai-validate-fjv.sh` calls the HL7 validator with `-language en` and `-Dfile.encoding=UTF-8`. Without `-language en` the validator checked displays against the system language and reported the English LOINC displays as wrong. The validation itself is still switched off at the top of the script.
+
 ### 7.8.4 (2026-12)
 - `synderai-make-fhir.sh` waits for the conversion and validation tasks by process id instead of their `_done.txt` semaphores. Since 7.7.0 the wait loop required both semaphores, and `synderai-validate-fjv.sh` exits at its top without writing one, so post-processing without `--novalidate` never finished.
 

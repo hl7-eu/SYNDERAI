@@ -1,6 +1,6 @@
 # manual validation using the FHIR JAVA validator
 # java -jar validator_cli.jar -version 4.0 ./validation/*.json -ig hl7.fhir.eu.hdr#dev -profile http://hl7.eu/fhir/hdr/StructureDefinition/bundle-eu-hdr -html-output ./validation/validation.html
-# KH 20250512 20250901 20260309
+# KH 20250512 20250901 20260309 20261207 (-language en, UTF-8 output)
 
 # validates all Bundle*json in the corresponding directory, we move to that source otherwise the validator fails
 # output to HTML in HOME directory
@@ -66,7 +66,10 @@ echo "${WHITE}${BLUEBG}VALIDATING ${ARTIFACT} INSTANCES OF IG $IG$NC ($TX)"
 echo "---------------------------$BLUE"
 ls $FILES
 echo "$NC---------------------------"
-java -jar $VALIDATOR -version 4.0.1 -locale en-US $FILES -ig $IG $TX -allow-example-urls -display-issues-are-warnings  -profile $PROFILE -html-output $HOME/$OUT
+# -language en: displays are checked against English; without it the validator
+#   uses the system language (e.g. German) and reports every LOINC display as wrong
+# -Dfile.encoding=UTF-8: messages with umlauts and accents are written correctly
+java -Dfile.encoding=UTF-8 -jar $VALIDATOR -version 4.0.1 -locale en-US -language en $FILES -ig $IG $TX -allow-example-urls -display-issues-are-warnings  -profile $PROFILE -html-output $HOME/$OUT
 if [ $? -eq 0 ]; then
     echo ${WHITE}${GREENBG}VALIDATION SUCCEEDED $NC
 else
