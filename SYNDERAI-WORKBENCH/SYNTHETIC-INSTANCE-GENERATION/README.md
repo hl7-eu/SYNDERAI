@@ -162,6 +162,9 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.8.4 (2026-12)
+- `synderai-make-fhir.sh` waits for the conversion and validation tasks by process id instead of their `_done.txt` semaphores. Since 7.7.0 the wait loop required both semaphores, and `synderai-validate-fjv.sh` exits at its top without writing one, so post-processing without `--novalidate` never finished.
+
 ### 7.8.3 (2026-12)
 - All dateTimes are written in UTC. The script runs in Europe/Berlin; `date()` and the Twig `date` filter produced local time with a literal "Z", so LAB `Composition.date` was 1-2 hours after the lab time and `DiagnosticReport.issued` another 1-2 hours later, crossing midnight for late-evening labs (#186). Now `gmdate()` is used, and Twig formats dates in UTC (`twig/mstwiggy.php`). EPS/HDR `Composition.date`, Bundle timestamps and Provenance `recorded` were shifted the same way and are corrected too.
 
