@@ -9,6 +9,7 @@ $medicationshandle = @fopen(SYNTHEADIR . "/medications.csv", "r");
 $found = array();
 $birthmeddropped = 0;
 $birthmedunknown = 0;
+$dayafterbirth = (new DateTimeImmutable(substr($pdat->birthdate, 0, 10)))->modify('+1 day')->format('Y-m-d');
 lognl (1, "...... List of medications for this patient\n");
 rewind($medicationshandle);
 while (!feof($medicationshandle)) {
@@ -108,16 +109,25 @@ while (!feof($medicationshandle)) {
         ];
       }
 
-      // Synthea starts some drugs on the day of birth: drop children's formulations
-      // for adults, otherwise keep the drug with an unknown start date
-      if ($cfound["start"] === $pdat->birthdate && $pdat->age >= 1) {
-        $medtext = $cfound["snomed"]["preferredTerm"] . " " . $rxnormDisplayRaw;
-        if ($pdat->age >= 18 && preg_match(PAEDIATRIC_FORMULATION, $medtext) === 1) {
-          lognlsev(2, WARNING, "......... +++ dropped children's formulation started at birth: " . $cfound["snomed"]["preferredTerm"]);
-          $birthmeddropped++;
-          continue;
-        }
-        lognlsev(2, WARNING, "......... +++ start date at birth set to unknown: " . $cfound["snomed"]["preferredTerm"]);
+      // Children's formulations are dropped for adults wherever they start
+      // (e.g. loratadine 5 mg chewable since childhood, acetaminophen 160 mg chewable)
+      $medtext = $cfound["snomed"]["preferredTerm"] . " " . $rxnormDisplayRaw;
+      if ($pdat->age >= 18 && preg_match(PAEDIATRIC_FORMULATION, $medtext) === 1
+          && preg_match(PAEDIATRIC_FORMULATION_EXCEPT, $medtext) !== 1) {
+        lognlsev(2, WARNING, "......... +++ dropped children's formulation for an adult: " . $cfound["snomed"]["preferredTerm"] .
+          " (since " . $cfound["start"] . ")");
+        $birthmeddropped++;
+        continue;
+      }
+      // Synthea starts some drugs on the day of birth, sometimes one day before it
+      // (UTC shift): keep the drug with an unknown start date; for infants the
+      // start is moved to the birthdate
+      $atbirth = (strlen($cfound["start"]) > 0 && $cfound["start"] <= $dayafterbirth);
+      if ($atbirth && $pdat->age < 1 && $cfound["start"] < $pdat->birthdate) {
+        lognlsev(2, WARNING, "......... +++ start " . $cfound["start"] . " before birth moved to birthdate: " . $cfound["snomed"]["preferredTerm"]);
+        $cfound["start"] = $pdat->birthdate;
+      } elseif ($atbirth && $pdat->age >= 1) {
+        lognlsev(2, WARNING, "......... +++ start date at birth (" . $cfound["start"] . ") set to unknown: " . $cfound["snomed"]["preferredTerm"]);
         $cfound["start"] = "";
         $cfound["startUnknown"] = TRUE;
         $birthmedunknown++;
@@ -194,7 +204,7 @@ if (count($found) === 0) {
 }
 
 if ($birthmeddropped + $birthmedunknown > 0)
-  lognlsev(1, WARNING, "......... medications started at birth: $birthmeddropped dropped, $birthmedunknown with unknown start\n");
+  lognlsev(1, WARNING, "......... medications: $birthmeddropped children's formulation(s) dropped, $birthmedunknown start(s) at birth set to unknown\n");
 lognl(1, "......... " . count($found) . " of medications for this patient\n");
 
 ?>
