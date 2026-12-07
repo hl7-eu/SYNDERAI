@@ -109,6 +109,17 @@ while (!feof($medicationshandle)) {
         ];
       }
 
+      // Reason display from the terminology (FSN), as for procedures: Synthea's own
+      // text can be outdated, e.g. "Chronic obstructive lung disease" for 13645005
+      // or "Opioid abuse" for 5602001 (#135)
+      if (strlen($cfound["reason"]["code"]) > 0) {
+        $reasonproperties = get_SNOMED_properties($cfound["reason"]["code"], $cfound["reason"]["display"]);
+        if (strlen($reasonproperties["code"]) > 0 && $reasonproperties["code"] !== $cfound["reason"]["code"])
+          $cfound["reason"]["code"] = $reasonproperties["code"];   // replacement of an inactive concept
+        if (strlen($reasonproperties["fullySpecifiedName"]) > 0)
+          $cfound["reason"]["display"] = $reasonproperties["fullySpecifiedName"];
+      }
+
       // Children's formulations are dropped for adults wherever they start
       // (e.g. loratadine 5 mg chewable since childhood, acetaminophen 160 mg chewable)
       $medtext = $cfound["snomed"]["preferredTerm"] . " " . $rxnormDisplayRaw;

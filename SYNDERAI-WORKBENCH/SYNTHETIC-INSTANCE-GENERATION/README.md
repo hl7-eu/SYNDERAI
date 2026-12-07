@@ -162,6 +162,9 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.8.6 (2026-12)
+- MedicationStatement reasons take their display from the terminology (fully specified name), as procedure reasons already do. Synthea's own text was outdated for some codes, e.g. "Chronic obstructive lung disease" for 13645005 or "Opioid abuse" for 5602001 (#135).
+
 ### 7.8.5 (2026-12)
 - `synderai-validate-fjv.sh` calls the HL7 validator with `-language en` and `-Dfile.encoding=UTF-8`. Without `-language en` the validator checked displays against the system language and reported the English LOINC displays as wrong. The validation itself is still switched off at the top of the script.
 
