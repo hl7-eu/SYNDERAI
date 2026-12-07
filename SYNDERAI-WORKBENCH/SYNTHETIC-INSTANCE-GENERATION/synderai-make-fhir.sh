@@ -1,4 +1,6 @@
 # KH 20250512 20250901 20260309 20261205 (--novalidate via SYNDERAI_NOVALIDATE=1)
+#    20261207 SUSHI log level via SYNDERAI_SUSHI_LOGLEVEL, SUSHI log in _sushi_<ARTIFACT>_log.txt,
+#             exit status 1 when SUSHI reports errors
 # copy artifacts Bundles from PEX to the associated master copy FSH input
 # run sushi
 # copy results and
@@ -36,7 +38,26 @@ cd ../FSH-FHIR-GENERATOR/${MASTERCOPY}/
 pwd
 # run sushi compiler
 export NODE_OPTIONS="--max-old-space-size=10000"
-sushi
+SUSHI_LOGLEVEL="${SYNDERAI_SUSHI_LOGLEVEL:-info}"
+case "$SUSHI_LOGLEVEL" in
+    error|warn|info|debug) ;;
+    *) echo "Unknown SUSHI log level '$SUSHI_LOGLEVEL', using info"; SUSHI_LOGLEVEL=info ;;
+esac
+SUSHI_LOG="$SIC/_sushi_${ARTIFACT}_log.txt"
+SUSHI_STATUSFILE="$SIC/_sushi_${ARTIFACT}_status.txt"
+rm -f "$SUSHI_LOG" "$SUSHI_STATUSFILE"
+echo "... SUSHI log level ${SUSHI_LOGLEVEL}, log in ${SUSHI_LOG}"
+# the exit status of sushi is kept in a file, a pipe into tee would lose it
+{ sushi build . --log-level "$SUSHI_LOGLEVEL" 2>&1; echo $? > "$SUSHI_STATUSFILE"; } | tee "$SUSHI_LOG"
+SUSHI_STATUS=$(cat "$SUSHI_STATUSFILE" 2>/dev/null || echo 1)
+SUSHI_ERRORS=$(grep -c '^error' "$SUSHI_LOG" 2>/dev/null)
+SUSHI_WARNINGS=$(grep -c '^warn' "$SUSHI_LOG" 2>/dev/null)
+SUSHI_FAILED=0
+if [ "$SUSHI_STATUS" != "0" ] || [ "${SUSHI_ERRORS:-0}" -gt 0 ]
+then
+    SUSHI_FAILED=1
+fi
+echo "... SUSHI finished: exit status ${SUSHI_STATUS}, ${SUSHI_ERRORS:-0} error(s), ${SUSHI_WARNINGS:-0} warning(s)"
 
 echo "Post-processing II: Copying Bundles to results for artifact type ${ARTIFACT}"
 # go back to home
@@ -91,4 +112,13 @@ do
     fi
     sleep 10
 done
-echo "... semaphores finished..." 
+echo "... semaphores finished..."
+
+# report SUSHI errors to the caller (synderai-v7.php logs post-processing as failed)
+if [ "$SUSHI_FAILED" = "1" ]
+then
+    echo "+++ SUSHI reported ${SUSHI_ERRORS:-0} error(s) for ${ARTIFACT}, see ${SUSHI_LOG}:"
+    grep -A2 '^error' "$SUSHI_LOG" | head -30
+    exit 1
+fi
+exit 0

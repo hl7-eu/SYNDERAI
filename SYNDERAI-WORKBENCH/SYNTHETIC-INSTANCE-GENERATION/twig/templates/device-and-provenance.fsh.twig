@@ -31,13 +31,13 @@
   DEVICE INSTANCE — MOSTLY STATIC
     All Device fields except `id` are hardcoded constants describing the
     SYNDERAI generator:
-      distinctIdentifier : "synderai-generator-50"
+      distinctIdentifier : "synderai-generator-<script version>"
       deviceName[0]      : "SYNDERAI Synthetic Generator" (#manufacturer-name)
       manufacturer       : "SYNDERAI Project"
-      version[0].value   : "5.0"
-    Only `provenance.deviceid` is dynamic. This means the same Device
-    description is produced for every bundle; version updates require
-    editing the template directly.
+      version[0].value   : provenance.generatorversion
+    `provenance.deviceid` and `provenance.generatorversion` are dynamic. The
+    version is $THISSCRIPTVERSION of synderai-v7.php (e.g. "7.7.3"), so the
+    Device always names the script that produced the bundle.
 
   PROVENANCE TARGETS — LOOP PATTERN
     The Provenance records which resources it attests. `provenance.targets`
@@ -113,17 +113,17 @@ Usage: #inline
 
 {# Static device descriptor — same for every generated bundle #}
 * status = #active
-* distinctIdentifier = "synderai-generator-50"
+* distinctIdentifier = "synderai-generator-{{ provenance.generatorversion }}"
 * deviceName[0].name = "SYNDERAI Synthetic Generator"
 * deviceName[0].type = #manufacturer-name
 * manufacturer = "SYNDERAI Project"
-* version[0].value = "5.0"
+* version[0].value = "{{ provenance.generatorversion }}"
 
 {# Minimal identification narrative #}
 * text.status = #generated
 * text.div = """
 <div xmlns="http://www.w3.org/1999/xhtml">
-SYNDERAI Synthetic Generator v5.0
+SYNDERAI Synthetic Generator v{{ provenance.generatorversion }}
 </div>
 """
 

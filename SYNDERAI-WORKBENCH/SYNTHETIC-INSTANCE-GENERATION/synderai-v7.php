@@ -1,187 +1,16 @@
 <?php
 /**
- * SynderAI v7 — Synthetic Patient Data Generator
+ * SYNDERAI v7: synthetic patient data generator
  *
- * This is the main entry-point script for the SynderAI platform. It generates
- * synthetic, standards-compliant healthcare example files (FHIR Shorthand/FSH)
- * for one or more European health document artifact types from a pool of
- * pre-generated synthetic patients and clinical stories.
+ * Pairs Synthea clinical stories with synthetic EU citizen records and emits
+ * example documents for HL7 Europe artifacts (EPS, LAB, HDR as FSH, AZ as CDA).
  *
- * ============================================================================
- * OVERVIEW
- * ============================================================================
+ *   Phase 0   options, citizen records, providers, mapping tables, candidates
+ *   Phase I   per patient: match a story, load its data, find the GP, emit files
+ *   Phase II  synderai-make-fhir.sh: SUSHI, results, JSON to XML, validation
  *
- * The script runs in three sequential phases:
- *
- *   Phase 0 — Setup & pre-compilation
- *     - Parse CLI options and apply run-time overrides
- *     - Load the patient demographics list (up to 25k+ entries)
- *     - Randomly downsample to $SELCOUNT patients (default 50)
- *     - Load mapping tables, encounter filters, and reference data
- *     - Optionally import manually crafted ISH files as additional HDR patients
- *     - Initialise the statistics output file
- *
- *   Phase I — Per-patient FSH generation
- *     For each patient in the list:
- *     a. Match a stratified clinical story (by birthdate within a widening
- *        window of days, and gender); the patient takes the story's birthdate
- *        from the 25k+ clinical-candidates pool, or replay a stored match
- *        when --rerun is used.
- *     b. Conditionally load clinical data components (conditions, medications,
- *        immunisations, procedures, allergies, care plans, vital signs,
- *        pregnancies, lab observations, devices, inpatient encounters).
- *     c. Amalgamate consecutive inpatient encounters into hospital stays and
- *        synthesise ISH discharge definitions for HDR artifacts.
- *     d. Locate the geographically nearest primary-care facility and hospital.
- *     e. Call emitFSH() for every requested artifact type and write FSH files
- *        to the output directory, or emitCDA if CDA is the output artifact
- *     f. Append a statistics record to the CSV stats file.
- *
- *   Phase II — Post-processing
- *     For each artifact type with a corresponding synderai-make-fhir.sh <ARTIFACT> 
- *     shell script, convert the emitted FSH files to FHIR JSON/XML by running that
- *     script via liveExecuteCommand().
- *
- * ============================================================================
- * SUPPORTED ARTIFACT TYPES
- * ============================================================================
- *
- *   HL7 Europe
- *   ----------
- *   EPS  — European Patient Summary (IPS-compliant), with Care Plans
- *          and randomly interspersed Clinical Research Study Data - FHIR
- *   LAB  — EU Laboratory Report (one FSH file per lab date) - FHIR
- *   HDR  — Hospital Discharge Report - FHIR
- * 
- *   HL7 Affiliates
- *   --------------
- *   AZ   - Acute Care, The Netherlands - CDA
- * 
- *   Projects
- *   --------
- *   PHX1 - PHOENIX Common Cancer Model, use case 1: prostate cancer
- *   MII1 - Medical Informatics Initiative / NUM, use case 1....
- *
- * ============================================================================
- * CLI OPTIONS
- * ============================================================================
- *
- *   --patient  <eci>         Process only the patient with this ECI.
- *                             May be repeated for multiple patients.
- *   --countries <cc>[,<cc>]  Comma-separated list of ISO 3166-1 alpha-2
- *                             country codes; restricts input to those countries.
- *   --count    <n>            Number of patients to process (default: 50).
- *   --artifacts <a>[,<a>]    Comma-separated artifact types to generate
- *                             (e.g. EPS,LAB,HDR). Required; script exits
- *                             without this option.
- *   --ish                    Also process manually crafted *.hdr.ish files
- *                             from the ish-input/ directory (HDR only).
- *   --rerun    <file>        Re-run using patient ECIs and story IDs from a
- *                             previously generated statistics CSV file.
- *                             Looks in the current directory first, then in
- *                             STATSDIR if not found.
- *   --nopost                 Prevents from running post-processing (only emits FSH)
- *   --novalidate             Post-processing runs SUSHI only, no validation
- *   --help                   Shows this page
- *
- * ============================================================================
- * KEY INPUT FILES (defined via constants in constants.php)
- * ============================================================================
- *
- *   SYNTHETICDATA European demographics,
- *   e.g. 25_tipster_eu_demographics_31k_202509
- *     Tab-separated synthetic EU patient demographics.
- *     Columns: language, given, family, gender, birthdate, age, eci,
- *              countrycode, street, housenumber, additional, city, postcode,
- *              country, phone, latitude, longitude
- *
- *   SYNTHETICDATA clinical candidates from Synthea,
- *   e.g. 25_tipster_clinicalcandidates_41k_202509
- *     Comma-separated clinical story candidates used for stratified matching.
- *     Col 0: candidate ID, Col 1: age, Col 2: gender (M/F)
- *   This file allows to select a generated clinical story from Synthea based on the stratum and
- *   associate it with a European citizen record to be used for demographics instead
- *   the Synthea based one.
- *
- *   SYNTHEADIR/<resource>.csv
- *     Synthea-generated clinical CSV files:
- *     encounters, conditions, procedures, immunizations, medications,
- *     allergies, supplies, careplans, imaging_studies, devices
- *
- *   ish-input/*.hdr.ish  (optional, requires --ish flag)
- *     Manually crafted HDR ISH definition files.
- *
- * ============================================================================
- * KEY OUTPUT FILES
- * ============================================================================
- *
- *   FSHOUTPUTDIR/<ARTIFACT>/__<eci>-<type>-example[-n-date].fsh
- *     FHIR Shorthand source files, one per patient per artifact (LAB: one per
- *     lab result date).
- *
- *   STATSDIR/STATSFILE-<YYYYMMDD-HHmm>.csv
- *     Per-run statistics file. Columns:
- *     gender;age;country;eci;storyid;lat;long;name;<ARTIFACT1>;<ARTIFACT2>;...
- *
- * ============================================================================
- * COMPONENT MAP  ($COMPONENTS)
- * ============================================================================
- *
- * Controls which data getters are loaded per artifact. Populated before
- * Phase I and consumed by includeConditionally() to avoid loading unused data.
- *
- * ============================================================================
- * GLOBAL VARIABLES
- * ============================================================================
- *
- *   $STARTTIMER                int     Unix timestamp at script start (for elapsed-time logging)
- *   $SELPATIENT                array   ECIs to process; empty = no filter
- *   $SELCOUNT                  int     Max patients to process (default: 50)
- *   $SELCOUNTRIES              array|null  Country codes to filter by; NULL = all
- *   $ARTIFACTS                 array|null  Artifact types requested on this run
- *   $PROCESSISH                bool    TRUE if --ish was passed
- *   $SELRERUN                  string  Path to stats file for --rerun
- *   $ISARERUN                  bool    TRUE when operating in re-run mode
- *   $STORYFOR                  array   Maps ECI => storyid for re-runs
- *   $COMPONENTS                array   Artifact → required component names map
- *   $PATIENTS                  array   Working patient list
- *   $SYNTHETICPROVIDERS        array   Loaded by getters/providers.php
- *   $CLINICALPROCEDUREENCOUNTERS array Loaded by getters/encounters.php
- *   $INPATIENTENCOUNTERS       array   Loaded by getters/encounters.php
- *   $THESTATSFILE              string  Path to the current run's stats CSV
- *   $TOTALEXAMPLEFILES         int     Running total of FSH files emitted
- *
- * ============================================================================
- * FUNCTION INDEX
- * ============================================================================
- *
- *   emitFSH($pdat, $thisartifact)      — generate FSH for one patient/artifact
- *   emitCDA($pdat, $thisartifact)      — generate CDA for one patient/artifact
- *   liveExecuteCommand($cmd)           — run a shell command with live output
- *   parseCLiOptions($shortOpts, $longOpts) — parse & validate CLI arguments
- *
- *
- * ============================================================================
- * EXTERNAL DEPENDENCIES
- * ============================================================================
- *
- *   constants.php          — all path, OID, and configuration constants
- *   lib/common-utils.php   — string helpers, logging, UUID, country normalisation
- *   lib/ai-utils.php       — OpenAI/Claude AI generation functions
- *   lib/proximity-utils.php — nearest-provider geospatial search
- *   lib/eci.php            — European Citizen Identifier generation
- *   lib/cache.php          — file-based key/value cache
- *   lib/snomed.php         — SNOMED CT concept property lookup
- *   lib/loinc.php          — LOINC concept property lookup
- *   lib/ish-parser.php     — ISH file parser
- *   lib/clinical-story-matcher.php — clinical story pre-selection helpers
- *   lib/bsn.php            — Dutch BSN utilities
- *   lib/filter-and-adapt-conditions.php — filter and adapt conditions for patient summaries
- *   lib/report-date.php    - evaluates the report date based on clinical findings
- *   twig/mstwiggy.php      — Twig template engine interface (twigit())
- *   config.php             — run-time configuration (AI keys, paths, flags)
- *   getters/*.php          — per-component data loaders (conditions, meds, etc.)
- *   sections/*.php         — per-section FSH/HTML assemblers
+ * Usage, options, input and output files, code layout, data quality rules,
+ * versioning and changelog: see README.md in this directory, or run --help.
  */
 
 
@@ -190,40 +19,11 @@
 // ============================================================================
 
 /*
- * Versioning: every change to this script bumps the version.
- *   MINOR (7.x.0) for new or changed behaviour, PATCH (7.x.y) for fixes only;
- *   $THISSCRIPTYEARMONTH is set to the month of the change.
- *
- * 7.7.2 (2026-12)
- *   - Report date (Composition.date) also covers vital signs, allergies/intolerances,
- *     care plans and devices (#183)
- *   - Synthetic intolerance 1343356001 gets an unknown onset instead of the run date (#183)
- *
- * 7.7.1 (2026-12)
- *   - AI dosage FSH: extension rules without an extension url are dropped
- *     (SUSHI: doseQuantity.extension.url minimum cardinality 1) (lib/ai-utils.php)
- *
- * 7.7.0 (2026-12)
- *   - Medications that Synthea starts on the day of birth: children's
- *     formulations are dropped for adults, other drugs keep an unknown start
- *     (data-absent-reason) instead of the birthdate
- *   - New option --novalidate: post-processing runs SUSHI only
- *     (SYNDERAI_NOVALIDATE=1 for synderai-make-fhir.sh)
- *
- * 7.6.1 (2026-12)
- *   - Procedures that belong to the other sex are dropped (mammography or
- *     pregnancy counselling in male stories, prostate items in female ones)
- *
- * 7.6.0 (2026-12)
- *   - Story matching by birthdate window, patient takes the story's birthdate;
- *     guard against clinical dates before birth; re-run fallback (#173)
- *   - Countries without provider data are dropped at load instead of being
- *     relocated to Germany (#175)
- *   - SNOMED codes unknown to the terminology server are kept (#174, lib)
- *   - Restored after overwrite: no blanket inpatient preselection for HDR,
- *     'procedures' in AZ components, HDR log severities, LAB annotation text
+ * Versioning: every change bumps the version, MINOR (7.x.0) for new or changed
+ * behaviour, PATCH (7.x.y) for fixes; $THISSCRIPTYEARMONTH is the month of the
+ * change. Each version is described in the changelog of README.md.
  */
-$THISSCRIPTVERSION = "7.7.2";
+$THISSCRIPTVERSION = "7.8.2";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */
@@ -296,6 +96,10 @@ $ISARERUN = FALSE;
  *  populated from the statistics CSV when $ISARERUN is TRUE. */
 $STORYFOR = array();
 
+/** @var array $USEDSTORIES  storyid => ECI of the patient that got it in this run.
+ *  A story is given to one patient only, unless no unused story matches. */
+$USEDSTORIES = array();
+
 /**
  * @var bool $PERFORMPOSTPROCESSING default TRUE
  * post processing TRUE - FALSE
@@ -311,22 +115,18 @@ $PERFORMPOSTPROCESSING = TRUE;
  */
 $PERFORMVALIDATION = TRUE;
 
+/**
+ * @var string $SUSHILOGLEVEL default "info" (--sushi-log): passed to
+ * synderai-make-fhir.sh as SYNDERAI_SUSHI_LOGLEVEL
+ */
+$SUSHILOGLEVEL = "info";
+
 /* Announce the script version */
 lognl(1, "SYNDERAI $THISSCRIPTVERSION as of $THISSCRIPTYEARMONTH");
 
 
 // ============================================================================
-// CLI PARSING
-// Supported long options:
-//   --patient   <eci>          ECI of a specific patient to process
-//   --countries <cc>[,<cc>]    Comma-separated country codes
-//   --count     <n>            Number of patients (integer)
-//   --artifacts <a>[,<a>]      Comma-separated artifact types (EPS, LAB, HDR)
-//   --ish                      Enable ISH file import (flag, no value)
-//   --rerun     <file>         Path to statistics file for a re-run
-//   --nopost                   Prevents post-processing (only emits FSH)
-//   --novalidate               Post-processing runs SUSHI only, no validation
-//   --help                     Help page
+// CLI PARSING (options: README.md and --help)
 // ============================================================================
 
 $longOpts = array(
@@ -338,6 +138,7 @@ $longOpts = array(
     "rerun:",       // required value: path to statistics file for a re-run
     "nopost",       // flag: prevents post-processing (only emits FSH)
     "novalidate",   // flag: post-processing without validation (SUSHI only)
+    "sushi-log:",   // required value: SUSHI log level error|warn|info|debug
     "help",         // flag: show help page and exit
 );
 
@@ -355,8 +156,9 @@ foreach ($options as $opt => $val) {
 
     if ($opt === 'patient') {
         // Accept one or more --patient options; each adds one ECI to the filter list
-        if (isset($val) && !empty($val))
-            $SELPATIENT[] = $val;
+        // getopt returns an array when the option is repeated
+        foreach ((array) $val as $v)
+            if (!empty($v)) $SELPATIENT[] = trim($v);
 
     } elseif ($opt === 'count') {
         // Override the default patient count; value must be a valid integer
@@ -392,6 +194,12 @@ foreach ($options as $opt => $val) {
         $PERFORMPOSTPROCESSING = FALSE;
     } elseif ($opt === 'novalidate') {
         $PERFORMVALIDATION = FALSE;
+    } elseif ($opt === 'sushi-log') {
+        $SUSHILOGLEVEL = strtolower(trim((string) $val));
+        if (!in_array($SUSHILOGLEVEL, ["error", "warn", "info", "debug"], TRUE)) {
+            fwrite(STDERR, "Error: --sushi-log must be one of error, warn, info, debug" . PHP_EOL);
+            exit(1);
+        }
     } elseif ($opt === 'rerun') {
         // Resolve the statistics file path: check current directory first,
         // then STATSDIR. Load all ECI/storyid pairs if the file is found.
@@ -445,6 +253,9 @@ SYNDERAI command line options
                               STATSDIR if not found.
     --nopost                 Prevents post-processing (only emits FSH)
     --novalidate             Post-processing runs SUSHI only, no validation
+    --sushi-log <level>      SUSHI log level: error, warn, info (default), debug.
+                              The SUSHI output is also written to
+                              _sushi_<ARTIFACT>_log.txt
     --help                   Shows this page
 
 HELP;
@@ -931,27 +742,9 @@ foreach ($PATIENTS as $pdat) {
         " (ECI: " . $pdat->eci . ")...\n");
 
     /*
-     * REMOVED 2026-09-30 — the blanket inpatient preselection.
-     *
-     * This used to read:
-     *     if (in_array("HDR", $ARTIFACTS)) {
-     *         $pdat->preselected->inpatient = TRUE;
-     *     }
-     * It tested the artifact set of the WHOLE RUN, not the artifact being
-     * emitted, and it sat inside the per-patient loop. So "--artifacts EPS,LAB,HDR"
-     * restricted EVERY patient to one with an inpatient episode, and EPS, LAB and
-     * MPD inherited a filter that only HDR needs.
-     *
-     * Measured on EPS 4.0.1: 100% of its 250 patients had an inpatient encounter
-     * against 23% of the living population, which alone lifted apparent COPD
-     * prevalence from 5.5% to 24.8%. The cohort is now drawn for EPS, the
-     * flagship, and HDR is emitted for the patients whose data supports one -
-     * which the code below already handles, logging and continuing when it does
-     * not. The three artifacts still share one patient list.
-     *
-     * Consequence for run sizing: HDR yield is ~37% of the citizen-record list
-     * (measured 2026-09-30), so ~410 patients give ~150 HDR bundles alongside
-     * ~410 EPS and ~330 LAB.
+     * No blanket inpatient preselection for HDR runs (removed 2026-09-30):
+     * the cohort is drawn for EPS, HDR is emitted where the story has a stay.
+     * Background in README.md, "Design notes".
      */
 
     $findacandidaterounds = 10;  // maximum attempts to find a matching clinical story
@@ -978,7 +771,7 @@ foreach ($PATIENTS as $pdat) {
     // CLINICAL STORY MATCHING
     // Re-run mode: use the storyid stored in the statistics file.
     // ISH mode: the patient has all definition already defined by ISH
-    // Normal mode: scan the candidates CSV for gender + age-band matches,
+    // Normal mode: scan the candidates CSV for gender + birthdate-window matches,
     //   optionally filtered by preselection criteria, and pick one at random.
     //
     // Matching criteria (normal mode):
@@ -1006,6 +799,7 @@ foreach ($PATIENTS as $pdat) {
         while ($findacandidaterounds-- > 0) {
             $window  = $birthwindows[$windowix++];
             $matches = array();
+            $usedmatches = array();   // matching stories already given to another patient
             rewind($clinicalcandidateshandle);
             while (($mdat = fgetcsv($clinicalcandidateshandle, 10000, ",", '"', '\\')) !== FALSE) {
                 $mgender   = $mdat[2] === "M" ? "male" : "female";
@@ -1018,8 +812,17 @@ foreach ($PATIENTS as $pdat) {
                     : in_array($mdat[0], $matchingpreselectioncriteriacandidates);
 
                 // if ($matchingagerange and $matchinggender) echo "K:" . ($matchingagerange ? "+" : "-") . ($matchinggender ? "+" : "-") . (in_array($mdat[0], $matchingpreselectioncriteriacandidates) ? "+" : "-") . "\n";
-                if ($matchingagerange and $matchinggender and $matchingpreselectioncriteria)
-                    $matches[] = $mdat;
+                if ($matchingagerange and $matchinggender and $matchingpreselectioncriteria) {
+                    if (isset($USEDSTORIES[trim($mdat[0])]))
+                        $usedmatches[] = $mdat;
+                    else
+                        $matches[] = $mdat;
+                }
+            }
+            // last window and only used stories left: reuse one rather than fail
+            if (count($matches) === 0 and $findacandidaterounds === 0 and count($usedmatches) > 0) {
+                lognlsev(1, WARNING, "......... +++ no unused clinical story within $window days, reusing one already given to another patient\n");
+                $matches = $usedmatches;
             }
             $matchcount = count($matches);
             // var_dump($matchingpreselectioncriteriacandidates);
@@ -1037,11 +840,16 @@ foreach ($PATIENTS as $pdat) {
 
                 $candidateage = $matches[$cand][1];
                 lognl(1, "......... clinical story match #$cand out of $matchcount stories chosen: $candid ($candidateage yr, birthdate window $window days)\n");
+                if (isset($USEDSTORIES[trim($candid)]))
+                    lognlsev(1, WARNING, "......... +++ story $candid also used for patient " . $USEDSTORIES[trim($candid)] . "\n");
                 $findacandidaterounds = -1;  // signal success; exit the retry loop
             }
         }
     }
     
+    if ($candid !== NULL and !$PROCESSISH and !isset($USEDSTORIES[trim($candid)]))
+        $USEDSTORIES[trim($candid)] = $pdat->eci;
+
     if ($candid === NULL) lognlsev(1, FATAL, "... No clinical story match found, check 25_tipster_clinicalcandidates and matching preselection criteria"); 
 
     // -------------------------------------------------------------------------
@@ -1602,19 +1410,26 @@ if (count($STORIESWITHOUTBIRTHDATE) > 0) {
 if ($TOTALEXAMPLEFILES > 0 and $PERFORMPOSTPROCESSING) {
     lognl(1, "*** Phase II: post-processing by creating FHIR from FSH and copy results" .
         ($PERFORMVALIDATION ? "" : " (SUSHI only, validation disabled)"));
+    $postprocessingfailed = FALSE;
     foreach ($ARTIFACTS as $a) {
         if (is_file("synderai-make-fhir.sh")) {
-            $result = liveExecuteCommand(($PERFORMVALIDATION ? "" : "SYNDERAI_NOVALIDATE=1 ") . "sh synderai-make-fhir.sh $a");
+            $result = liveExecuteCommand(
+                "SYNDERAI_SUSHI_LOGLEVEL=" . escapeshellarg($SUSHILOGLEVEL) . " " .
+                ($PERFORMVALIDATION ? "" : "SYNDERAI_NOVALIDATE=1 ") . "sh synderai-make-fhir.sh $a");
             if ($result['exit_status'] === 0) {
                 lognlsev(1, SUCCESS, "... post-processing for $a succeeded");
             } else {
-                lognlsev(1, ERROR, "... post-processing for $a failed");
+                lognlsev(1, ERROR, "... post-processing for $a failed (SUSHI log: _sushi_{$a}_log.txt)");
+                $postprocessingfailed = TRUE;
             }
         } else {
             lognlsev(1, WARNING, "... no post-processing instructions for $a yet (missing synderai-make-fhir.sh)");
         }
     }
-    lognlsev(1, SUCCESS, "*** konec");
+    if ($postprocessingfailed)
+        lognlsev(1, ERROR, "*** konec (with errors)");
+    else
+        lognlsev(1, SUCCESS, "*** konec");
 } else {
     lognl(1, "+++ Phase II: post-processing omitted as there were no example files emitted for any candidate or post-processing was disabled");
     if ($PERFORMPOSTPROCESSING)
@@ -1632,62 +1447,22 @@ exit;
 
 
 /**
- * Generate FSH/CDA example file(s) for a single patient and one artifact type.
+ * Generate the FSH file(s) for one patient and one artifact type.
  *
- * This function is the core FSH assembly engine. It is called once per patient
- * per artifact type and handles the three supported artifact types (HDR, EPS,
- * LAB) through separate code paths. Each path:
- *   1. Assembles section data by including section/*.php assemblers.
- *   2. Calls twigit() to render Twig templates into FSH strings.
- *   3. Concatenates all FSH fragments into a single output string.
- *   4. Writes the output to FSHOUTPUTDIR/<ARTIFACT>/__<eci>-<type>-example.fsh.
+ * EPS: one bundle per patient, Composition.date from evaluateReportDate().
+ * LAB: one bundle per lab date.  HDR: one bundle per hospital stay.
+ * Each path includes the section assemblers (sections/*.php), renders the Twig
+ * templates via twigit() and writes FSHOUTPUTDIR/<ARTIFACT>/__<eci>-<type>-example*.fsh.
+ * Every bundle gets a Provenance and the generator Device ($THISSCRIPTVERSION).
  *
- * ---- HDR path ---------------------------------------------------------------
- * Iterates over $pdat->ish (one entry per hospital stay). For each stay:
- *   - Initialises encounter, hospital, author, and requester instance IDs.
- *   - Includes sections/hdr.php to populate $sections[].
- *   - Renders patient, encounter, hospital, composition, provenance, and
- *     device Twig templates.
- *   - Writes one .fsh file per stay.
- *
- * ---- EPS path ---------------------------------------------------------------
- * Single pass per patient:
- *   - Finds the nearest individual practitioner from $SYNTHETICPROVIDERS and
- *     adds their name to $pdat->provider.
- *   - Includes all EPS section assemblers (condition, medication, immunization,
- *     procedure, allergyintolerance, careplan, vitalsign, pregnancy,
- *     recentlabobservationEPS, device).
- *   - Renders composition, bundle, provenance, patient, and PCP Twig templates.
- *   - Uses the most recent lab observation date as the composition date.
- *   - Writes one .fsh file.
- *
- * ---- LAB path ---------------------------------------------------------------
- * One FSH file per distinct lab result date:
- *   - For each date in $pdat->labobservations:
- *     - Emits patient, requester, service request, and lab observation FSH.
- *     - Optionally appends an AI-generated lab conclusion as an annotation
- *       section (when $pdat->labconclusion[$date] is set).
- *     - Creates a laboratory organisation FSH fragment.
- *     - Renders diagnostic report, composition, provenance, device, and
- *       bundle Twig templates.
- *     - Writes one .fsh file per date, named with a sequential counter and
- *       the date suffix.
- *
- * @global array $COMPONENTS          Artifact → required component names map.
- * @global array $SYNTHETICPROVIDERS  Synthetic practitioner records.
- *
- * @param  object $pdat          Patient data object (stdClass). Must have at
- *                                minimum: eci, given, family, age, gender,
- *                                country, countryname, latitude, longitude,
- *                                instanceid (set inside this function).
- *                                Additional properties are set by getter includes.
- * @param  string $thisartifact  Artifact type code: "HDR", "EPS", or "LAB".
- *
- * @return int  Number of FSH files written for this patient/artifact combination.
+ * @param  object $pdat          patient data, filled by the getters
+ * @param  string $thisartifact  "EPS", "LAB" or "HDR"
+ * @return int    number of files written
  */
 function emitFSH($pdat, $thisartifact) {
 
     global $COMPONENTS;
+    global $THISSCRIPTVERSION;   // generator version written into the Device of every bundle
     global $SYNTHETICPROVIDERS;
     global $PROCESSISH;
     global $LABORATORYCATEGORIES;
@@ -1762,6 +1537,7 @@ function emitFSH($pdat, $thisartifact) {
                 $targets[] = $hdrhospital->instanceorganization;
                 $provenance = [
                     "deviceid" => uuid(),
+                    "generatorversion" => $THISSCRIPTVERSION,
                     "provenanceid" => uuid(),
                     "date" => date('Y-m-d\TH:i:s\Z'),
                     "targets" => $targets
@@ -1934,6 +1710,7 @@ function emitFSH($pdat, $thisartifact) {
         $targets[] = $pdat->provider["instanceprovider"];
         $provenance = [
             "deviceid"     => uuid(),
+            "generatorversion" => $THISSCRIPTVERSION,
             "provenanceid" => uuid(),
             "date"         => $composition["date"],
             "targets"      => $targets
@@ -2085,6 +1862,7 @@ function emitFSH($pdat, $thisartifact) {
             $targets[] = $requester["instanceorg"];
             $provenance = [
                 "deviceid"     => uuid(),
+                "generatorversion" => $THISSCRIPTVERSION,
                 "provenanceid" => uuid(),
                 "date"         => $composition["date"],
                 "targets"      => $targets

@@ -73,11 +73,15 @@ function birthdateGapDays($a, $b) {
  */
 /*
  * Synthea starts some over-the-counter drugs (aspirin 81 mg, ibuprofen 100 mg,
- * acetaminophen 160 mg chewable) on the day of birth. Children's formulations
- * started at birth are dropped for adults; any other drug started at birth
- * keeps the drug but loses the start date (see getters/medications.php).
+ * acetaminophen 160 mg chewable) on the day of birth, sometimes one day before
+ * it (UTC shift), and keeps children's formulations (loratadine 5 mg chewable)
+ * active into adulthood. For adults children's formulations are dropped
+ * wherever they start; any other drug started up to one day after birth keeps
+ * the drug but loses the start date (see getters/medications.php).
+ * Low-dose aspirin is no children's formulation even when chewable.
  */
 const PAEDIATRIC_FORMULATION = '/p(a)?ediatric|\bchild|infant|chewable|ibuprofen 100 mg/i';
+const PAEDIATRIC_FORMULATION_EXCEPT = '/aspirin|acetylsalicyl/i';
 
 function ageOnDate($birthdate, $refdate = NULL) {
     $b = new DateTimeImmutable(substr($birthdate, 0, 10), new DateTimeZone("UTC"));
