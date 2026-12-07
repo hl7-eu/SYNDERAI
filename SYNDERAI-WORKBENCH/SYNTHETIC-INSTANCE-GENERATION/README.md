@@ -142,6 +142,7 @@ These rules are implemented in the generator. They are listed so that changes do
 - **SNOMED**: codes the terminology server does not know are kept and logged as WARNING.
 - **Sex**: procedures that belong to the other sex are dropped (`lib/sex-specific.php`).
 - **Medications**: children's formulations are dropped for adults. A start up to one day after birth (Synthea's UTC shift) becomes an unknown start (data-absent-reason) for patients older than one year.
+- **Time zone**: all dateTimes are UTC. Use `gmdate()` for values with "Z"; Twig formats dates in UTC.
 - **Report date**: `Composition.date` is the latest date of lab results, conditions, procedures, medications, immunizations, vital signs, allergies, care plans and devices, with time of day. No clinical date may lie after it.
 - **AI output**: `applyCorrectionsOnAIflawsInFSH()` repairs UCUM spellings, drops extensions without url and adds `count` where only `countMax` is given (tim-8).
 - **Providers**: the GP is a primary care facility of the patient's country. Hospitals, emergency departments, out-of-hours services, paediatricians, therapists and similar are kept out of the primary care lists by `tools/osm_providers.py`.
@@ -160,6 +161,9 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 `$THISSCRIPTYEARMONTH` is set to the month of the change, and the change is added to the changelog below.
 
 ## Changelog
+
+### 7.8.3 (2026-12)
+- All dateTimes are written in UTC. The script runs in Europe/Berlin; `date()` and the Twig `date` filter produced local time with a literal "Z", so LAB `Composition.date` was 1-2 hours after the lab time and `DiagnosticReport.issued` another 1-2 hours later, crossing midnight for late-evening labs (#186). Now `gmdate()` is used, and Twig formats dates in UTC (`twig/mstwiggy.php`). EPS/HDR `Composition.date`, Bundle timestamps and Provenance `recorded` were shifted the same way and are corrected too.
 
 ### 7.8.2 (2026-12)
 - AI dosage FSH: `timing.repeat.countMax` without `count` gets `count = 1` (FHIR R4 invariant tim-8, rejected by Aidbox and Medplum) (#185, `lib/ai-utils.php`).

@@ -43,7 +43,7 @@ function evaluateReportDate($pdat) {
         $add([$pdat->vitalsignslastdate]);
 
     if (count($dates) === 0)
-        return date('Y-m-d\TH:i:s\Z');
+        return gmdate('Y-m-d\TH:i:s\Z');   // UTC, not local time with "Z" (#186)
     else
         return max($dates);
 }

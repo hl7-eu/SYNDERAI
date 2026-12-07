@@ -109,6 +109,22 @@ include_once("../CONSTANTS/constants.php");
  */
 function twigit($data, $with) {
 
+    // Templates write dateTimes as UTC ("...Z"). The script runs in Europe/Berlin,
+    // so the date filter turned UTC values into local time and still appended "Z"
+    // (+1/+2 h, #186); setting only Twig's own time zone would move plain dates to
+    // the evening before. Rendering therefore runs with UTC as PHP default time
+    // zone, and the caller's time zone (log timestamps) is restored afterwards.
+    $callertz = date_default_timezone_get();
+    date_default_timezone_set('UTC');
+    try {
+        return twigitRender($data, $with);
+    } finally {
+        date_default_timezone_set($callertz);
+    }
+}
+
+function twigitRender($data, $with) {
+
     // -------------------------------------------------------------------------
     // Initialise the Twig environment
     // Templates are loaded from ./templates/; compiled cache written to ./cache/

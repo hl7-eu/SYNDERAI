@@ -145,6 +145,7 @@ Usage: #inline
 * effectiveDateTime = "{{ diagEffective }}"
 {% endif %}
 {% if composition.date is not empty %}
+{# issued = report date = Composition.date, never later than the document (#186) #}
 * issued = "{{ composition.date|date('Y-m-d\\TH:i:s\\Z') }}"
 {% endif %}
 

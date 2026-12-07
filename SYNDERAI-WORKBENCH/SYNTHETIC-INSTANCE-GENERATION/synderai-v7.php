@@ -23,7 +23,7 @@
  * behaviour, PATCH (7.x.y) for fixes; $THISSCRIPTYEARMONTH is the month of the
  * change. Each version is described in the changelog of README.md.
  */
-$THISSCRIPTVERSION = "7.8.2";
+$THISSCRIPTVERSION = "7.8.3";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */
@@ -1539,7 +1539,7 @@ function emitFSH($pdat, $thisartifact) {
                     "deviceid" => uuid(),
                     "generatorversion" => $THISSCRIPTVERSION,
                     "provenanceid" => uuid(),
-                    "date" => date('Y-m-d\TH:i:s\Z'),
+                    "date" => gmdate('Y-m-d\TH:i:s\Z'),
                     "targets" => $targets
                 ];
                 list($FSHPROVDEV) = twigit(["provenance" => $provenance], "device-and-provenance");
@@ -1821,8 +1821,8 @@ function emitFSH($pdat, $thisartifact) {
                 "instanceid" => uuid(),
                 "identifier" => uuid(),
                 "date"       => isset($thisroundate)
-                    ? date('Y-m-d\TH:i:s\Z', strtotime($thisroundate))
-                    : date('Y-m-d\TH:i:s\Z')
+                    ? gmdate('Y-m-d\TH:i:s\Z', strtotime($thisroundate))   // UTC, not local time with "Z" (#186)
+                    : gmdate('Y-m-d\TH:i:s\Z')
             ];
             $diagnosticreport = ["instanceid" => uuid(), "identifier" => uuid()];
 
