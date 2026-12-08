@@ -79,6 +79,11 @@ if ($PROCESSISH) {
         $snomed = "308113008";
         $snomeddisplay = "Review of imaging findings (procedure)";
       }
+      if ($snomed === "722138006") {
+        // qualifier value 'Physiotherapy (qualifier value)' is not a procedure (#187)
+        $snomed = "91251008";
+        $snomeddisplay = "Physical therapy procedure (regime/therapy)";
+      }
       /*
       if ($snomed === "713106006") {
         // correction of outdated concept
