@@ -48,6 +48,11 @@
     Callers must supply every resource UUID that should be covered by this
     provenance record.
 
+  PROVENANCE SOURCE
+    provenance.storyid (optional) is the Synthea story the data comes from.
+    It becomes entity[0] with role #source and a logical reference by
+    identifier (system https://synderai.net/fhir/identifier/synthea-story).
+
   CODESYSTEM FULL URI NOTATION
     This template uses full URI codesystem notation rather than the `$alias#code`
     shorthand used by most other templates:
@@ -164,6 +169,19 @@ Usage: #inline
 * agent[0].type.coding = http://terminology.hl7.org/CodeSystem/provenance-participant-type#author "Author"
 * agent[0].type.text = "author"
 * agent[0].who = Reference(urn:uuid:{{ provenance.deviceid }})
+
+{#
+  Source: the Synthea clinical story the data was derived from (#157). A logical
+  reference by identifier, as the story is no FHIR resource. It is NOT a
+  patient identifier: one story may go to two patients, and a Patient.identifier
+  would then make two people share one value. Absent in ISH mode.
+#}
+{% if provenance.storyid is not empty %}
+* entity[0].role = #source
+* entity[0].what.identifier.system = "https://synderai.net/fhir/identifier/synthea-story"
+* entity[0].what.identifier.value = "{{ provenance.storyid }}"
+* entity[0].what.display = "Synthea clinical story"
+{% endif %}
 
 {# Fixed reason: interoperability testing and training (non-clinical use) #}
 * reason[0].coding = http://terminology.hl7.org/CodeSystem/v3-ActReason#TRAIN "training"

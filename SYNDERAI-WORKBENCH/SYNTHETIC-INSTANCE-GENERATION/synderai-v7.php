@@ -23,7 +23,7 @@
  * behaviour, PATCH (7.x.y) for fixes; $THISSCRIPTYEARMONTH is the month of the
  * change. Each version is described in the changelog of README.md.
  */
-$THISSCRIPTVERSION = "7.10.0";
+$THISSCRIPTVERSION = "7.11.0";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */
@@ -1539,6 +1539,7 @@ function emitFSH($pdat, $thisartifact) {
                 $provenance = [
                     "deviceid" => uuid(),
                     "generatorversion" => $THISSCRIPTVERSION,
+                    "storyid"      => $pdat->match,  // Synthea story, Provenance.entity (#157)
                     "provenanceid" => uuid(),
                     "date" => gmdate('Y-m-d\TH:i:s\Z'),
                     "targets" => $targets
@@ -1712,6 +1713,7 @@ function emitFSH($pdat, $thisartifact) {
         $provenance = [
             "deviceid"     => uuid(),
             "generatorversion" => $THISSCRIPTVERSION,
+            "storyid"      => $pdat->match,  // Synthea story, Provenance.entity (#157)
             "provenanceid" => uuid(),
             "date"         => $composition["date"],
             "targets"      => $targets
@@ -1864,6 +1866,7 @@ function emitFSH($pdat, $thisartifact) {
             $provenance = [
                 "deviceid"     => uuid(),
                 "generatorversion" => $THISSCRIPTVERSION,
+                "storyid"      => $pdat->match,  // Synthea story, Provenance.entity (#157)
                 "provenanceid" => uuid(),
                 "date"         => $composition["date"],
                 "targets"      => $targets

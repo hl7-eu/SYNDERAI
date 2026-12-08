@@ -131,14 +131,14 @@ Paths come from `../CONSTANTS/constants.php`, run-time settings (AI keys, flags)
 - **LAB**: one bundle per lab date with service request, observations, an optional AI lab conclusion and a laboratory organisation.
 - **HDR**: one bundle per hospital stay with encounter, hospital, author, requester and the HDR sections.
 
-Every bundle gets a Provenance and the generator Device (`synderai-generator-<version>`).
+Every bundle gets a Provenance and the generator Device (`synderai-generator-<version>`). The Provenance names the Synthea story as its source.
 
 ## Data quality rules
 
 These rules are implemented in the generator. They are listed so that changes do not silently undo them.
 
 - **Birthdate**: the patient takes the story's birthdate. A clinical date before it is logged as ERROR.
-- **Story use**: a story is given to one patient per run. Reuse happens only when no unused story matches in the widest window and is logged as WARNING. The story ID is never written into the FHIR output as a patient identifier; it stays in the run statistics files.
+- **Story use**: a story is given to one patient per run. Reuse happens only when no unused story matches in the widest window and is logged as WARNING. The story ID is never written as a patient identifier; it is recorded as the source in each bundle's Provenance (`entity[0]`).
 - **Countries**: records of countries without provider data are dropped, never moved to another country.
 - **SNOMED**: codes the terminology server does not know are kept and logged as WARNING.
 - **Sex**: procedures that belong to the other sex are dropped (`lib/sex-specific.php`).
@@ -164,8 +164,11 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.11.0 (2026-12)
+- The Synthea story ID is recorded in each bundle's Provenance (EPS, LAB, HDR) as `entity[0]` with role `source` and a logical reference by identifier (system `https://synderai.net/fhir/identifier/synthea-story`, display "Synthea clinical story"). Since 7.10.0 it is no longer a patient identifier (#157); the link from the generated data to its clinical source stays available this way. Not set in ISH mode.
+
 ### 7.10.0 (2026-12)
-- The Synthea story ID (`patient.match`) is no longer emitted as `Patient.identifier` (type MR, system `http://local.setting.eu/identifier`) in `patient-eu-core` and `patient-eps`. It is an internal link to the clinical source, not a record number. Whenever a story went to two patients (last-resort reuse, re-runs, runs merged into one release), two different people shared one MR value: 3 such collisions in release 5, 1 in the run of 2026-12-06 (#157). Patients keep the ECI; the story ID stays in the run statistics files.
+- The Synthea story ID (`patient.match`) is no longer emitted as `Patient.identifier` (type MR, system `http://local.setting.eu/identifier`) in `patient-eu-core` and `patient-eps`. It is an internal link to the clinical source, not a record number. Whenever a story went to two patients (last-resort reuse, re-runs, runs merged into one release), two different people shared one MR value: 3 such collisions in release 5, 1 in the run of 2026-12-06 (#157). Patients keep the ECI.
 
 ### 7.9.0 (2026-12)
 - INR values measured under an active vitamin K antagonist (warfarin, phenprocoumon, acenocoumarol) get the reference range 2.0-3.0 with `referenceRange.type` therapeutic instead of the population range from the AI. The template derives no H/L flag from a therapeutic range, and the narrative names the range as therapeutic. VKA order periods are read once from Synthea's `medications.csv` on first use (`lib/anticoagulation.php`). LAB 5.0.0 had 18 false H flags on INR values between 2.0 and 3.0 (#150).
