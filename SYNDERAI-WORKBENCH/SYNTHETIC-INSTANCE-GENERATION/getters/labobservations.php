@@ -17,6 +17,11 @@ while (($item = fgetcsv($observationhandle, 10000, ",", '"', '\\')) !== FALSE) {
     // 0                    1                                    2                                    3          4      5                                        6    7     8
     // 2015-08-25T23:20:16Z,226e4d9b-24bd-15ff-b7d9-a867a55423ae,4eaf3de2-b539-52bf-11cb-370e46c2aadc,laboratory,2345-7,Glucose [Mass/volume] in Serum or Plasma,84.4,mg/dL,numeric
     $lnc = $item[4];
+    // Quantitative LOINC 5769-5 emitted with a qualitative text/SNOMED answer
+    // triggers a LOINC scale mismatch (#189); remap to qualitative presence 25145-4.
+    if ($lnc === "5769-5" && isset($item[8]) && trim($item[8]) === 'text') {
+      $lnc = "25145-4";
+    }
     // Guess LOINC, may be SNOMED however
     $lk = get_LOINC_properties($lnc);
     // f ($lnc === "5767-9") { echo "ÜÜÜ";var_dump($item);}
