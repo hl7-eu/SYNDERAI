@@ -147,7 +147,7 @@ These rules are implemented in the generator. They are listed so that changes do
 - **Time zone**: all dateTimes are UTC. Use `gmdate()` for values with "Z"; Twig formats dates in UTC.
 - **Report date**: `Composition.date` is the latest date of lab results, conditions, procedures, medications, immunizations, vital signs, allergies, care plans and devices, with time of day. No clinical date may lie after it.
 - **Reference ranges**: an INR (LOINC 6301-6) measured while a vitamin K antagonist order of the story is active gets the target range 2.0-3.0 with `type` therapeutic instead of the AI range. H/L flags are derived only from normal and recommended ranges.
-- **AI output**: `applyCorrectionsOnAIflawsInFSH()` repairs UCUM spellings, drops extensions without url and adds `count` where only `countMax` is given (tim-8).
+- **AI output**: `applyCorrectionsOnAIflawsInFSH()` repairs UCUM spellings, drops extensions without url and every extension under a dosage, unquotes codes written in single quotes, turns bracketed dose forms such as `[inhalation]` into annotations, and adds `count` where only `countMax` is given (tim-8).
 - **Providers**: the GP is a primary care facility of the patient's country. Hospitals, emergency departments, out-of-hours services, paediatricians, therapists and similar are kept out of the primary care lists by `tools/osm_providers.py`.
 
 ## Design notes
@@ -164,6 +164,12 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 `$THISSCRIPTYEARMONTH` is set to the month of the change, and the change is added to the changelog below.
 
 ## Changelog
+
+### 7.12.1 (2026-12)
+- AI dosage repairs (#188), applied to fresh and cached dosages alike:
+  - extension rules under a dosage are dropped, url included. The model invented `http://hl7.org/fhir/StructureDefinition/quantity-inner` with a nested valueQuantity (2 EPS 5.1.0 bundles, the only profile errors of the release); no template writes an extension under a dosage.
+  - codes in single quotes (`#'{tbl}'`) lose the quotes. FSH kept them in the code, and as `'` is minute of arc in UCUM, `'{tbl}'` passed every UCUM check as a valid but absurd unit: 114 doseQuantity codes in EPS 5.1.0.
+  - dose-form words in square brackets (`#[inhalation]`) become annotations (`#{inhalation}`).
 
 ### 7.12.0 (2026-12)
 - Procedures from the clinical story are checked against the procedure hierarchy. A code passes if it is a member of the procedure value set (`vs-procedures-snomed-extensional`, the gate the HDR discharge procedures already use) or if its fully specified name is tagged (procedure) or (regime/therapy); the second arm keeps US extension procedures such as 371361000119107. Others are dropped with a WARNING and a per-patient count. In the current story set this affects 21 of 303 distinct procedure codes, e.g. 386216000 "Human parturition, function (observable entity)" (#184), 195951007 (disorder), 305450004 now "Under care of doctor (finding)", 261352009 "Face mask (physical object)", 228748004 now "Brachytherapy implant (physical object)".

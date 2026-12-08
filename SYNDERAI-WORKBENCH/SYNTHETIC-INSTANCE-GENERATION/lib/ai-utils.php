@@ -831,6 +831,15 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     $tmp = str_replace("#{nominal}",                 "#1",                $tmp);   // avoid warnings from #{...} codes
     $tmp = str_replace("#Specific Gravity",          "#1 \"Specific Gravity\"",$tmp);  // avoid warnings from #{...} codes
 
+    // Codes in single quotes, e.g. #'{tbl}': FSH takes the quotes into the
+    // code, and in UCUM ' is minute of arc, so "'{tbl}'" parses as a valid but
+    // absurd unit (arcmin x tablet x arcmin). 114 doseQuantity codes in
+    // EPS 5.1.0 (#188). Only double quotes delimit an FSH code.
+    $tmp = preg_replace("/#'([^'\s]+)'/", '#$1', $tmp);
+    // Dose-form words in square brackets, e.g. #[inhalation] (#188). Square
+    // brackets are UCUM unit atoms ([iU], [drp]); a dose form is an annotation.
+    $tmp = preg_replace('/#\[(inhalation|puff|actuation|spray|tbl|tablet|cap|capsule|patch|ring|film|dose|application|sachet|suppository)\]/i', '#{$1}', $tmp);
+
     // Extensions the model invents without a url, e.g.
     //   * dosage.doseAndRate.doseQuantity.extension[0].valueString = "40 mg"
     // fail in SUSHI (extension.url has minimum cardinality 1). Every extension
@@ -847,6 +856,21 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
             return isset($withurl[$extkey($m[1])]);
         return TRUE;
     });
+    $tmp = implode("\n", $lines);
+
+    // Extensions the model invents WITH a url under a dosage, e.g.
+    //   * dosage.doseAndRate.doseQuantity.extension[0].url =
+    //       "http://hl7.org/fhir/StructureDefinition/quantity-inner"
+    // which exists in no package (#188). No template writes an extension under
+    // a dosage, so every extension rule on a dosage path comes from the model
+    // and is dropped, url included.
+    $lines = explode("\n", $tmp);
+    $before = count($lines);
+    $lines = array_filter($lines, function ($l) {
+        return !preg_match('/^\*\s+\S*dosage\S*[eE]xtension(\[[^\]]*\])?[.\s=]/', $l);
+    });
+    if (count($lines) < $before)
+        lognlsev(3, WARNING, "......... ~~~ " . ($before - count($lines)) . " AI extension rule(s) under a dosage dropped\n");
     $tmp = implode("\n", $lines);
 
     // Timing.repeat.countMax without count violates FHIR R4 tim-8
