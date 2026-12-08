@@ -439,7 +439,7 @@ function getAIsuggestedMedicationDosage($patage, $patgender, $conditions4ai, $me
     Add '* dosage.doseAndRate.doseQuantity.value =', , note that this is not in quotes.
     Add '* dosage.doseAndRate.doseQuantity.unit =', note that this is in quotes.
     Add '* dosage.doseAndRate.doseQuantity.system = "http://unitsofmeasure.org"', note that this is in quotes as shown.
-    Add '* dosage.doseAndRate.doseQuantity.code =' in the format '#code', note that this is not in quotes.
+    Add '* dosage.doseAndRate.doseQuantity.code =' in the format #code, for example #{tbl} or #mg, with no single or double quotes around the code.
 
     Additionally add the 'dosage.timing' element with '* dosage.timing.repeat.frequency =', '* dosage.timing.repeat.period ='.
 
@@ -836,6 +836,7 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     // absurd unit (arcmin x tablet x arcmin). 114 doseQuantity codes in
     // EPS 5.1.0 (#188). Only double quotes delimit an FSH code.
     $tmp = preg_replace("/#'([^'\s]+)'/", '#$1', $tmp);
+    $tmp = preg_replace('/#inhalation(?![A-Za-z0-9_{}])/', '#{inhalation}', $tmp);  // bare inhalation (#188, PR #193)
     // Dose-form words in square brackets, e.g. #[inhalation] (#188). Square
     // brackets are UCUM unit atoms ([iU], [drp]); a dose form is an annotation.
     $tmp = preg_replace('/#\[(inhalation|puff|actuation|spray|tbl|tablet|cap|capsule|patch|ring|film|dose|application|sachet|suppository)\]/i', '#{$1}', $tmp);

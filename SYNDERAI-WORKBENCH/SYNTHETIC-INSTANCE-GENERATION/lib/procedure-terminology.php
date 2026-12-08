@@ -244,11 +244,20 @@ if (!function_exists('procedureCodeRemap')) {
      *   722138006 Physiotherapy (qualifier value), used by Synthea as
      *             "Physical therapy (regime/therapy)"
      *             -> 91251008 Physical therapy procedure (regime/therapy)  #187
+     *   386216000 Human parturition, function (observable entity), Synthea
+     *             pregnancy module
+     *             -> 236973005 Delivery procedure (procedure)              #184
+     *   228748004 Brachytherapy implant (physical object), used by Synthea
+     *             as "Radiotherapy of breast (procedure)"
+     *             -> 428923005 Radiotherapy to breast (procedure)          #184
+     *   Targets of #184 proposed in PR #192.
      */
     function procedureCodeRemap(string $code): ?string
     {
         static $remap = [
             '722138006' => '91251008',
+            '386216000' => '236973005',
+            '228748004' => '428923005',
         ];
         return $remap[trim($code)] ?? null;
     }

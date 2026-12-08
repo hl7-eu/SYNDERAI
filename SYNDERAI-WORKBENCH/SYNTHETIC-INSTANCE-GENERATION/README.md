@@ -165,6 +165,11 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.12.2 (2026-12)
+- Two more Synthea procedure codes are replaced instead of dropped (#184, targets from PR #192): 386216000 "Human parturition, function (observable entity)" -> 236973005 "Delivery procedure (procedure)" (77,473 rows in the current story set), 228748004 now "Brachytherapy implant (physical object)" -> 428923005 "Radiotherapy to breast (procedure)". The synthea-europe modules pregnancy and breast_cancer_europe use the new codes directly from the next Synthea build.
+- The AI dosage prompt asks for `#code` without single or double quotes (from PR #194); the repair of quoted codes stays as a safety net.
+- Bare `#inhalation` becomes `#{inhalation}` (from PR #193).
+
 ### 7.12.1 (2026-12)
 - AI dosage repairs (#188), applied to fresh and cached dosages alike:
   - extension rules under a dosage are dropped, url included. The model invented `http://hl7.org/fhir/StructureDefinition/quantity-inner` with a nested valueQuantity (2 EPS 5.1.0 bundles, the only profile errors of the release); no template writes an extension under a dosage.
