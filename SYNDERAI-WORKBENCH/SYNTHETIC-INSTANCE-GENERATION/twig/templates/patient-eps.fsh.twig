@@ -71,7 +71,7 @@
   │ patient.gender       │ string   │ FHIR AdministrativeGender code.                  │
   │ patient.birthdate    │ date     │ Date of birth (FHIR dateTime-compatible).        │
   │ patient.eci          │ string   │ European Citizen Identifier.                     │
-  │ patient.match        │ string?  │ Optional external MR identifier.                 │
+  │ patient.match        │ string?  │ Story ID, not emitted (#157).                    │
   │ patient.localid      │ string?  │ Optional local MR identifier.                    │
   │ patient.line         │ string?  │ Optional address line.                           │
   │ patient.additional   │ string?  │ Optional addtional locator.                      │
@@ -110,18 +110,13 @@ Usage: #inline
 
 {#
   ── Identifiers ─────────────────────────────────────────────────────────────
-  Same three-slice pattern as patient-eu-core: ECI (always), match
-  (conditional), localid (conditional).
+  Same pattern as patient-eu-core: ECI (always), localid (conditional).
+  The Synthea story ID (patient.match) is not emitted (7.10.0, #157).
 #}
 * identifier[+].type = $v2-0203#JHN
 * identifier[=].system = "http://ec.europa.eu/identifier/eci"
 * identifier[=].value = "{{ patient.eci }}"
 
-{% if patient.match is not empty %}
-* identifier[+].type = $v2-0203#MR
-* identifier[=].system = "http://local.setting.eu/identifier"
-* identifier[=].value = "{{ patient.match }}"
-{% endif %}
 {% if patient.localid is not empty %}
 * identifier[+].type = $v2-0203#MR
 * identifier[=].system = "http://local.setting.eu/identifier"

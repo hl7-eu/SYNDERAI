@@ -37,7 +37,7 @@
   │                 │          │ rendered as YYYY-MM-DD in FSH,               │
   │                 │          │ d-M-Y (e.g. 14-Mar-1978) in HTML             │
   │ eci             │ string   │ European Citizen Identifier value            │
-  │ match           │ string   │ Optional: external MR / match identifier     │
+  │ match           │ string   │ Story ID, not emitted (#157)                 │
   │ localid         │ string   │ Optional: local MR identifier                │
   │ line            │ string   │ Optional: address line (street+housenumber)  │
   │ street          │ string   │ Optional: street name                        │
@@ -154,20 +154,13 @@ Usage: #inline
 * identifier[=].value = "{{ patient.eci }}"
 
 {#
-  Slice 2 (conditional): External match / cross-reference identifier.
-  Only emitted when patient.match is non-empty. Typed as MR (Medical Record).
-#}
-{% if patient.match is not empty %}
-* identifier[+].type = $v2-0203#MR
-* identifier[=].system = "http://local.setting.eu/identifier"
-* identifier[=].value = "{{ patient.match }}"
-{% endif %}
+  The Synthea story ID (patient.match) is NOT emitted as an identifier (7.10.0,
+  #157). It is an internal link to the clinical source, not a record number,
+  and a story given to two patients made two people share one MR value. It is
+  kept in the run statistics files.
 
-{#
-  Slice 3 (conditional): Local system identifier.
-  Only emitted when patient.localid is non-empty. Also typed MR.
-  Note: match and localid may both be present simultaneously, producing
-  two MR identifier slices with different values.
+  Slice 2 (conditional): Local system identifier.
+  Only emitted when patient.localid is non-empty. Typed MR.
 #}
 {% if patient.localid is not empty %}
 * identifier[+].type = $v2-0203#MR
