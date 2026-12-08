@@ -439,7 +439,7 @@ function getAIsuggestedMedicationDosage($patage, $patgender, $conditions4ai, $me
     Add '* dosage.doseAndRate.doseQuantity.value =', , note that this is not in quotes.
     Add '* dosage.doseAndRate.doseQuantity.unit =', note that this is in quotes.
     Add '* dosage.doseAndRate.doseQuantity.system = "http://unitsofmeasure.org"', note that this is in quotes as shown.
-    Add '* dosage.doseAndRate.doseQuantity.code =' in the format '#code', note that this is not in quotes.
+    Add '* dosage.doseAndRate.doseQuantity.code =' in the format #code (for example #{tbl} or #mg, with no single or double quotes).
 
     Additionally add the 'dosage.timing' element with '* dosage.timing.repeat.frequency =', '* dosage.timing.repeat.period ='.
 
@@ -811,7 +811,12 @@ function aiFilterProcedureBlock(string $answer, array $menu, string $start, stri
  */
 function applyCorrectionsOnAIflawsInFSH($fsh)
 {
-    $tmp = str_replace("#events/hr",                 "#{events/h}",       $fsh);   // non-standard /hr abbreviation
+    // Models sometimes emit literal single quotes inside FSH #code tokens
+    // (e.g. #'{tbl}', #'{cap}', #'{actuation}'), which SUSHI compiles to
+    // invalid UCUM codes like "'{tbl}'" (#132). Strip wrapping single quotes
+    // before running the bare-unit rewrites below.
+    $tmp = preg_replace('/#\'([^\'\s]+)\'/',         '#$1',               $fsh);
+    $tmp = str_replace("#events/hr",                 "#{events/h}",       $tmp);   // non-standard /hr abbreviation
     $tmp = str_replace("#events/h",                  "#{events/h}",       $tmp);   // missing curly braces
     $tmp = str_replace("#tbl",                       "#{tbl}",            $tmp);   // tablet dose form
     $tmp = str_replace("#cap",                       "#{cap}",            $tmp);   // capsule dose form
