@@ -314,6 +314,8 @@
 
 {% if labresult.reference.low is not empty and labresult.reference.high is not empty %}
 {% set tdRange = (labresult.reference.low ~ " - " ~ labresult.reference.high)|e('html') %}
+{# #150: a non-population range is named in the narrative, it carries no H/L flag #}
+{% if rrtype == "therapeutic" or rrtype == "treatment" %}{% set tdRange = tdRange ~ " (" ~ rrtype ~ ")" %}{% endif %}
 
 {% if vtype == "Quantity" %}
 * referenceRange[+].low = {{ labresult.reference.low + 0 }} {{ rsys }}#{{ labresult.reference.unit }}

@@ -114,8 +114,15 @@ foreach ($pdat->labobservations as $ldate => $lbspd) {
           $labi["code"]["code"], $labi["code"]["display"], $labi["valueunit"],
           $obsAge, $pdat->gender
         );
-        $fai = inCACHE('referencerange', $md5);
-        if ($fai !== FALSE) {
+        // #150: medication-dependent range (INR on a vitamin K antagonist)
+        // replaces the AI/cache range, see lib/anticoagulation.php
+        $rrtherapeutic = therapeuticReferenceRange($labi["code"]["code"],
+          $labi["valueunit"], $pdat->match ?? NULL, $ldate);
+        $fai = ($rrtherapeutic !== NULL) ? FALSE : inCACHE('referencerange', $md5);
+        if ($rrtherapeutic !== NULL) {
+          lognl(3, "......... therapeutic INR range 2.0-3.0 (vitamin K antagonist active on $ldate)\n");
+          $rr1 = $rrtherapeutic;
+        } else if ($fai !== FALSE) {
           // reference range is in cache
           lognl(5, "......... MD5: $md5\n");
           $rr1 = json_decode($fai, TRUE);  // use json reference range from cache

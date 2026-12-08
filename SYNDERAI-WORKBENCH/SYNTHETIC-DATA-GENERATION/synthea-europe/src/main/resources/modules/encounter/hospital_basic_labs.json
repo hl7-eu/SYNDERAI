@@ -978,6 +978,19 @@
       "type": "Simple",
       "conditional_transition": [
         {
+          "transition": "PT/INR on VKA",
+          "condition": {
+            "condition_type": "Active Medication",
+            "codes": [
+              {
+                "system": "RxNorm",
+                "code": 855332,
+                "display": "warfarin sodium 5 MG Oral Tablet"
+              }
+            ]
+          }
+        },
+        {
           "transition": "PT/INR",
           "condition": {
             "condition_type": "Or",
@@ -1051,6 +1064,32 @@
         }
       },
       "direct_transition": "Cardiac Admission Check"
+    },
+    "PT/INR on VKA": {
+      "type": "Observation",
+      "category": "laboratory",
+      "unit": "{INR}",
+      "codes": [
+        {
+          "system": "LOINC",
+          "code": "6301-6",
+          "display": "INR in Platelet poor plasma by Coagulation assay"
+        }
+      ],
+      "distribution": {
+        "kind": "GAUSSIAN",
+        "round": false,
+        "parameters": {
+          "mean": 2.5,
+          "standardDeviation": 0.6,
+          "min": 1.2,
+          "max": 4.5
+        }
+      },
+      "direct_transition": "Cardiac Admission Check",
+      "remarks": [
+        "INR under an active vitamin K antagonist order: scattered around the therapeutic target 2.0-3.0 (about 60 % in range), see hl7-eu/SYNDERAI#150. A stale 'warfarin' attribute after the order ended falls through to the population range in PT/INR."
+      ]
     },
     "Magnesium": {
       "type": "Observation",

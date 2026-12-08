@@ -116,6 +116,7 @@ Paths come from `../CONSTANTS/constants.php`, run-time settings (AI keys, flags)
 | `lib/clinical-story-matcher.php` | Pre-selection of clinical stories. |
 | `lib/sex-specific.php` | Drops procedures of the other sex. |
 | `lib/report-date.php` | Report date (`Composition.date`): latest clinical date of the patient. |
+| `lib/anticoagulation.php` | Medication-dependent reference ranges: INR target range under a vitamin K antagonist. |
 | `lib/ai-utils.php` | AI calls (dosages, reference ranges, hospital course) and repair of AI-generated FSH. |
 | `lib/snomed.php`, `lib/loinc.php`, `lib/atc.php`, `lib/terminology-cache.php` | Terminology lookups and the ConceptMap cache. |
 | `lib/proximity-utils.php` | Nearest provider. |
@@ -144,6 +145,7 @@ These rules are implemented in the generator. They are listed so that changes do
 - **Medications**: children's formulations are dropped for adults. A start up to one day after birth (Synthea's UTC shift) becomes an unknown start (data-absent-reason) for patients older than one year.
 - **Time zone**: all dateTimes are UTC. Use `gmdate()` for values with "Z"; Twig formats dates in UTC.
 - **Report date**: `Composition.date` is the latest date of lab results, conditions, procedures, medications, immunizations, vital signs, allergies, care plans and devices, with time of day. No clinical date may lie after it.
+- **Reference ranges**: an INR (LOINC 6301-6) measured while a vitamin K antagonist order of the story is active gets the target range 2.0-3.0 with `type` therapeutic instead of the AI range. H/L flags are derived only from normal and recommended ranges.
 - **AI output**: `applyCorrectionsOnAIflawsInFSH()` repairs UCUM spellings, drops extensions without url and adds `count` where only `countMax` is given (tim-8).
 - **Providers**: the GP is a primary care facility of the patient's country. Hospitals, emergency departments, out-of-hours services, paediatricians, therapists and similar are kept out of the primary care lists by `tools/osm_providers.py`.
 
@@ -161,6 +163,10 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 `$THISSCRIPTYEARMONTH` is set to the month of the change, and the change is added to the changelog below.
 
 ## Changelog
+
+### 7.9.0 (2026-12)
+- INR values measured under an active vitamin K antagonist (warfarin, phenprocoumon, acenocoumarol) get the reference range 2.0-3.0 with `referenceRange.type` therapeutic instead of the population range from the AI. The template derives no H/L flag from a therapeutic range, and the narrative names the range as therapeutic. VKA order periods are read once from Synthea's `medications.csv` on first use (`lib/anticoagulation.php`). LAB 5.0.0 had 18 false H flags on INR values between 2.0 and 3.0 (#150).
+- Note: the current Synthea output gives INR 0.9-1.2 during warfarin orders (module `encounter/hospital_basic_labs.json`). Until the stories are regenerated with the fixed module, such values carry no flag either, but lie below the therapeutic range.
 
 ### 7.8.6 (2026-12)
 - MedicationStatement reasons take their display from the terminology (fully specified name), as procedure reasons already do. Synthea's own text was outdated for some codes, e.g. "Chronic obstructive lung disease" for 13645005 or "Opioid abuse" for 5602001 (#135).

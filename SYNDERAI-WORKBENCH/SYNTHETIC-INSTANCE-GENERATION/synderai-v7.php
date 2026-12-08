@@ -23,7 +23,7 @@
  * behaviour, PATCH (7.x.y) for fixes; $THISSCRIPTYEARMONTH is the month of the
  * change. Each version is described in the changelog of README.md.
  */
-$THISSCRIPTVERSION = "7.8.6";
+$THISSCRIPTVERSION = "7.9.0";
 $THISSCRIPTYEARMONTH = "2026-12";
 
 /** Raise PHP memory limit to accommodate large CSV datasets and Twig caches. */
@@ -52,6 +52,7 @@ include_once("lib/sex-specific.php");
 include_once("lib/bsn.php");
 include_once("lib/filter-and-adapt-conditions.php");
 include_once("lib/report-date.php");
+include_once("lib/anticoagulation.php");
 include_once("lib/terminology-cache.php");
 
 /* TWIG parts ( new style FSH and HTML Generation ) */
