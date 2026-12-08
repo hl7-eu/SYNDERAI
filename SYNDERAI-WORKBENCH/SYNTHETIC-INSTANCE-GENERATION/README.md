@@ -142,6 +142,7 @@ These rules are implemented in the generator. They are listed so that changes do
 - **Countries**: records of countries without provider data are dropped, never moved to another country.
 - **SNOMED**: codes the terminology server does not know are kept and logged as WARNING.
 - **Sex**: procedures that belong to the other sex are dropped (`lib/sex-specific.php`).
+- **Procedure codes**: a code from the clinical story becomes `Procedure.code` only if it is in the procedure value set (ART-DECOR) or its fully specified name is tagged (procedure) or (regime/therapy). Known Synthea codes that left the procedure hierarchy are replaced first (`procedureCodeRemap()` in `lib/procedure-terminology.php`); anything else is dropped and logged as WARNING.
 - **Medications**: children's formulations are dropped for adults. A start up to one day after birth (Synthea's UTC shift) becomes an unknown start (data-absent-reason) for patients older than one year.
 - **Time zone**: all dateTimes are UTC. Use `gmdate()` for values with "Z"; Twig formats dates in UTC.
 - **Report date**: `Composition.date` is the latest date of lab results, conditions, procedures, medications, immunizations, vital signs, allergies, care plans and devices, with time of day. No clinical date may lie after it.
@@ -163,6 +164,10 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 `$THISSCRIPTYEARMONTH` is set to the month of the change, and the change is added to the changelog below.
 
 ## Changelog
+
+### 7.12.0 (2026-12)
+- Procedures from the clinical story are checked against the procedure hierarchy. A code passes if it is a member of the procedure value set (`vs-procedures-snomed-extensional`, the gate the HDR discharge procedures already use) or if its fully specified name is tagged (procedure) or (regime/therapy); the second arm keeps US extension procedures such as 371361000119107. Others are dropped with a WARNING and a per-patient count. In the current story set this affects 21 of 303 distinct procedure codes, e.g. 386216000 "Human parturition, function (observable entity)" (#184), 195951007 (disorder), 305450004 now "Under care of doctor (finding)", 261352009 "Face mask (physical object)", 228748004 now "Brachytherapy implant (physical object)".
+- 722138006, now "Physiotherapy (qualifier value)", used by Synthea for physical therapy, is replaced by 91251008 "Physical therapy procedure (regime/therapy)" before the check (#187). The synthea-europe modules osteoarthritis_europe, chronic_pain_europe and chronic_low_back_pain_europe use 91251008 directly from the next Synthea build.
 
 ### 7.11.0 (2026-12)
 - The Synthea story ID is recorded in each bundle's Provenance (EPS, LAB, HDR) as `entity[0]` with role `source` and a logical reference by identifier (system `https://synderai.net/fhir/identifier/synthea-story`, display "Synthea clinical story"). Since 7.10.0 it is no longer a patient identifier (#157); the link from the generated data to its clinical source stays available this way. Not set in ISH mode.

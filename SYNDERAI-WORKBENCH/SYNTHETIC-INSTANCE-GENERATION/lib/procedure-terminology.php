@@ -230,6 +230,56 @@ if (!function_exists('procedureResolveTerm')) {
 }
 
 // ---------------------------------------------------------------------------
+// procedures from the clinical story (#184, #187)
+// ---------------------------------------------------------------------------
+
+if (!function_exists('procedureCodeRemap')) {
+    /**
+     * Replacement for a Synthea procedure code whose concept has left the
+     * procedure hierarchy, or NULL. This is the one place in this file that
+     * names codes: a mapping cannot be derived from the value set. Each entry
+     * cites its issue; the list belongs in an ART-DECOR ConceptMap once there
+     * is one for Synthea procedure corrections.
+     *
+     *   722138006 Physiotherapy (qualifier value), used by Synthea as
+     *             "Physical therapy (regime/therapy)"
+     *             -> 91251008 Physical therapy procedure (regime/therapy)  #187
+     */
+    function procedureCodeRemap(string $code): ?string
+    {
+        static $remap = [
+            '722138006' => '91251008',
+        ];
+        return $remap[trim($code)] ?? null;
+    }
+}
+
+if (!function_exists('procedureCodeAcceptable')) {
+    /**
+     * May this concept be emitted as Procedure.code?
+     *
+     * TRUE when it is a member of the procedure value set, or when its fully
+     * specified name carries the semantic tag (procedure) or (regime/therapy).
+     * The second arm keeps genuine procedures the value set lacks: it covers
+     * the International Edition only, and Synthea uses some US extension
+     * procedures (e.g. 371361000119107 Comprehensive metabolic panel).
+     * Everything else, e.g. "(observable entity)", "(qualifier value)",
+     * "(finding)", "(disorder)", "(physical object)", is refused.
+     *
+     * @param string $code  SNOMED CT code after replacement
+     * @param string $fsn   fully specified name from the terminology, or the
+     *                      Synthea display when the terminology had none
+     */
+    function procedureCodeAcceptable(string $code, string $fsn): bool
+    {
+        if (procedureIsKnown($code)) {
+            return true;
+        }
+        return (bool) preg_match('/\((procedure|regime\/therapy)\)\s*$/u', trim($fsn));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // the menu
 // ---------------------------------------------------------------------------
 

@@ -47,6 +47,7 @@ if ($PROCESSISH) {
   // ***
   $found = array();
   $sexdropped = 0;
+  $hierdropped = 0;  // not a procedure concept (#184, #187)
   lognl(1, "...... List of procedures for this patient\n");
   // open procedures
   
@@ -101,10 +102,24 @@ if ($PROCESSISH) {
         $snomeddisplay = "Plain X-ray of humerus (procedure)";
       }
       */
+      // known Synthea codes that left the procedure hierarchy, see
+      // procedureCodeRemap() in lib/procedure-terminology.php (#187)
+      $remapped = procedureCodeRemap($snomed);
+      if ($remapped !== NULL) $snomed = $remapped;
       $snomedproperties = get_SNOMED_properties($snomed, $snomeddisplay);
       if ($snomedproperties["code"] !== $snomed && strlen($snomedproperties["code"]) > 0)
         $snomed = $snomedproperties["code"]; // this is a replacement
       $snomeddisplay = strlen($snomedproperties["fullySpecifiedName"]) > 0 ? $snomedproperties["fullySpecifiedName"] : $snomeddisplay;
+
+      // only procedure concepts may become a Procedure (#184, #187): member of
+      // the procedure value set, or a terminology FSN tagged (procedure) or
+      // (regime/therapy). Synthea uses some codes whose concept is now an
+      // observable entity, a qualifier value, a finding or a physical object.
+      if (!procedureCodeAcceptable($snomed, $snomeddisplay)) {
+        lognlsev(2, WARNING, "......... +++ dropped procedure $snomed $snomeddisplay: not a procedure concept");
+        $hierdropped++;
+        continue;
+      }
       
       $start = substr($item[0], 0, 10);
       $end = substr($item[1], 0, 10);
@@ -156,6 +171,8 @@ if ($PROCESSISH) {
   fclose($procedureshandle);
   if ($sexdropped > 0)
     lognlsev(1, WARNING, "......... $sexdropped procedure(s) dropped as not matching the patient's sex\n");
+  if ($hierdropped > 0)
+    lognlsev(1, WARNING, "......... $hierdropped procedure(s) dropped as not being a procedure concept\n");
 
   if (count($found) === 0) {
     lognlsev(3, WARNING, "......... +++ No procedures found\n");
