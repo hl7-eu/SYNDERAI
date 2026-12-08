@@ -821,6 +821,8 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
     $tmp = str_replace("##/HPF",                     "#{#/HPF}",         $tmp);    // HPF
     $tmp = str_replace("#actuation",                 "#{actuation}",      $tmp);   // actuation
     $tmp = str_replace("#actuat",                    "#{actuation}",      $tmp);   // actuation
+    $tmp = str_replace("#[inhalation]",              "#{inhalation}",     $tmp);   // non-UCUM bracketed inhalation (#188)
+    $tmp = preg_replace('/#inhalation(?![A-Za-z0-9_{}])/', "#{inhalation}", $tmp); // bare inhalation dose form (#188)
     $tmp = str_replace("#patch",                     "#{patch}",          $tmp);   // patch
     $tmp = preg_replace('/#film(?![A-Za-z0-9_{}])/', "#{film}",           $tmp);   // film dose form (#132)
     $tmp = preg_replace('/#vaginalring(?![A-Za-z0-9_{}])/', "#{ring}",    $tmp);   // vaginal ring dose form (#132)
@@ -833,18 +835,36 @@ function applyCorrectionsOnAIflawsInFSH($fsh)
 
     // Extensions the model invents without a url, e.g.
     //   * dosage.doseAndRate.doseQuantity.extension[0].valueString = "40 mg"
-    // fail in SUSHI (extension.url has minimum cardinality 1). Every extension
-    // rule whose extension has no url rule in the same snippet is dropped.
+    // fail in SUSHI (extension.url has minimum cardinality 1), and hallucinated
+    // HL7 URLs such as http://hl7.org/fhir/StructureDefinition/quantity-inner
+    // (#188) fail profile validation. Every extension rule whose url is absent
+    // or known to be non-existent is dropped.
+    $invalidExtUrls = [
+        'http://hl7.org/fhir/StructureDefinition/quantity-inner',
+    ];
     $extkey = function ($path) { return preg_replace('/\[[^\]]*\]$/', '', $path); };
     $lines = explode("\n", $tmp);
     $withurl = [];
+    $droppedExt = [];
     foreach ($lines as $l) {
-        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.url\s*=/', $l, $m))
+        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.url\s*=\s*"([^"]*)"/', $l, $m)) {
+            $k = $extkey($m[1]);
+            if (in_array($m[2], $invalidExtUrls, TRUE)) {
+                $droppedExt[$k] = TRUE;
+            } else {
+                $withurl[$k] = TRUE;
+            }
+        } elseif (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.url\s*=/', $l, $m)) {
             $withurl[$extkey($m[1])] = TRUE;
+        }
     }
-    $lines = array_filter($lines, function ($l) use ($withurl, $extkey) {
-        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.(?!url\b)/', $l, $m))
-            return isset($withurl[$extkey($m[1])]);
+    $lines = array_filter($lines, function ($l) use ($withurl, $droppedExt, $extkey) {
+        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.url\s*=/', $l, $m))
+            return !isset($droppedExt[$extkey($m[1])]);
+        if (preg_match('/^\*\s+(\S*?extension(?:\[[^\]]*\])?)\.(?!url\b)/', $l, $m)) {
+            $k = $extkey($m[1]);
+            return isset($withurl[$k]) && !isset($droppedExt[$k]);
+        }
         return TRUE;
     });
     $tmp = implode("\n", $lines);
