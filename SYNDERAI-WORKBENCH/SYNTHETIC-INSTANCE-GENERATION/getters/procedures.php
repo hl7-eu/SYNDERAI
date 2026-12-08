@@ -79,6 +79,16 @@ if ($PROCESSISH) {
         $snomed = "308113008";
         $snomeddisplay = "Review of imaging findings (procedure)";
       }
+      if ($snomed === "386216000") {
+        // observable entity 'Human parturition, function' emitted directly by Synthea pregnancy module (#184)
+        $snomed = "236973005";
+        $snomeddisplay = "Delivery procedure (procedure)";
+      }
+      if ($snomed === "228748004") {
+        // physical object 'Brachytherapy implant' emitted by breast_cancer_europe BC_Radiotherapy (#184)
+        $snomed = "428923005";
+        $snomeddisplay = "Radiotherapy to breast (procedure)";
+      }
       /*
       if ($snomed === "713106006") {
         // correction of outdated concept
