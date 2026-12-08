@@ -142,7 +142,7 @@ These rules are implemented in the generator. They are listed so that changes do
 - **Countries**: records of countries without provider data are dropped, never moved to another country.
 - **SNOMED**: codes the terminology server does not know are kept and logged as WARNING.
 - **Sex**: procedures that belong to the other sex are dropped (`lib/sex-specific.php`).
-- **Lab codes**: a LOINC code must fit the result type. `5769-5` (bacteria count, Qn) with a coded presence result becomes `25145-4` (bacteria presence) in `getters/labobservations.php`; a numeric result keeps `5769-5`.
+- **Lab codes**: a LOINC code must fit the result type. Synthea codes that do not fit a coded result are replaced by `labCodeRemap()` in `lib/loinc.php`, only for coded results: `5769-5` (bacteria count) -> `25145-4` (bacteria presence), `94531-1` (SARS-CoV-2 RNA panel) -> `94500-6` (SARS-CoV-2 RNA presence).
 - **Procedure codes**: a code from the clinical story becomes `Procedure.code` only if it is in the procedure value set (ART-DECOR) or its fully specified name is tagged (procedure) or (regime/therapy). Known Synthea codes that left the procedure hierarchy are replaced first (`procedureCodeRemap()` in `lib/procedure-terminology.php`); anything else is dropped and logged as WARNING.
 - **Medications**: children's formulations are dropped for adults. A start up to one day after birth (Synthea's UTC shift) becomes an unknown start (data-absent-reason) for patients older than one year.
 - **Time zone**: all dateTimes are UTC. Use `gmdate()` for values with "Z"; Twig formats dates in UTC.
@@ -165,6 +165,10 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 `$THISSCRIPTYEARMONTH` is set to the month of the change, and the change is added to the changelog below.
 
 ## Changelog
+
+### 7.12.4 (2026-12)
+- The SARS-CoV-2 RNA panel code `94531-1` carried a single coded result (Detected / Not detected) in all 5,918 rows of the current story set: 65 Observations in R5.1.0 (19 EPS, 46 LAB). It is replaced by `94500-6` "SARS-CoV-2 (COVID-19) RNA [Presence] in Respiratory system specimen by NAA with probe detection" (#190, from PR #196). The synthea-europe module `covid19/infection.json` keeps `94531-1` on the DiagnosticReport and uses `94500-6` on its four observations from the next Synthea build.
+- Lab code replacements sit in one place now, `labCodeRemap()` in `lib/loinc.php`, applied only to coded results; the `5769-5` replacement from 7.12.3 moved there.
 
 ### 7.12.3 (2026-12)
 - LOINC `5769-5` "Bacteria [#/area] in Urine sediment by Microscopy high power field" (quantitative) carried a coded presence finding in all 41,489 rows of the current story set: 369 Observations in R5.1.0 (73 EPS, 296 LAB). With a coded result it is replaced by `25145-4` "Bacteria [Presence] in Urine sediment by Light microscopy" in `getters/labobservations.php`, and the synthea-europe module `uti/labs.json` emits `25145-4` directly from the next Synthea build (#189, PR #195).

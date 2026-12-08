@@ -177,3 +177,30 @@ function isVitaLSignCode($c) {
     $code = trim($code);
     return $code !== "" && isset($VITALSIGNSCODES[$code]);
 }
+
+/**
+ * Replacement for a Synthea LOINC code that does not fit its result type, or
+ * NULL. Applied in getters/labobservations.php before the LOINC lookup.
+ *
+ * Each entry holds only for a coded result (Synthea result type "text"); a
+ * numeric result keeps its code. The list belongs in an ART-DECOR ConceptMap
+ * once there is one for Synthea lab code corrections.
+ *
+ *   5769-5  Bacteria [#/area] in Urine sediment (Qn) with a presence finding
+ *           -> 25145-4 Bacteria [Presence] in Urine sediment            #189
+ *   94531-1 SARS-CoV-2 RNA panel, on a single result (Detected / Not detected)
+ *           -> 94500-6 SARS-CoV-2 RNA [Presence] in Respiratory system
+ *              specimen by NAA with probe detection                       #190
+ *
+ * @param string $loinc       LOINC code from observations.csv
+ * @param string $resulttype  Synthea TYPE column ("numeric", "text", ...)
+ */
+function labCodeRemap($loinc, $resulttype) {
+    static $codedonly = [
+        '5769-5'  => '25145-4',
+        '94531-1' => '94500-6',
+    ];
+    $loinc = trim((string) $loinc);
+    if (trim((string) $resulttype) !== 'text') return NULL;
+    return $codedonly[$loinc] ?? NULL;
+}
