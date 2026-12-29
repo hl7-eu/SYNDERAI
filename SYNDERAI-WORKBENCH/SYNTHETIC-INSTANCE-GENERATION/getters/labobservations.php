@@ -64,6 +64,11 @@ while (($item = fgetcsv($observationhandle, 10000, ",", '"', '\\')) !== FALSE) {
         // 100 000 colony forming units per mL Escherichia coli" carry no
         // suffix but are codeable all the same.
         $thiscode = valueset_canonical_code("vs-synthea-observation-value-snomed", $resultvalue);
+        // Inactive SNOMED CT 365691004 ("Presence of bacteria - finding") from legacy UTI stories (#198);
+        // remap to active qualifier 260373001 ("Detected") for qualitative presence observation 25145-4.
+        if ($thiscode === "365691004") {
+          $thiscode = "260373001";
+        }
         if ($thiscode !== NULL) {
           $thistype = "CodeableConcept";
           $thissystem = "sct";
