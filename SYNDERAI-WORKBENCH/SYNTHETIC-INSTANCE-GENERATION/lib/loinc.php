@@ -191,6 +191,8 @@ function isVitaLSignCode($c) {
  *   94531-1 SARS-CoV-2 RNA panel, on a single result (Detected / Not detected)
  *           -> 94500-6 SARS-CoV-2 RNA [Presence] in Respiratory system
  *              specimen by NAA with probe detection                       #190
+ *   88262-1 Gram positive blood culture panel, on a single coded result
+ *           -> 600-7 Bacteria identified in Blood by Culture              #199
  *
  * @param string $loinc       LOINC code from observations.csv
  * @param string $resulttype  Synthea TYPE column ("numeric", "text", ...)
@@ -199,6 +201,7 @@ function labCodeRemap($loinc, $resulttype) {
     static $codedonly = [
         '5769-5'  => '25145-4',
         '94531-1' => '94500-6',
+        '88262-1' => '600-7',
     ];
     $loinc = trim((string) $loinc);
     if (trim((string) $resulttype) !== 'text') return NULL;
