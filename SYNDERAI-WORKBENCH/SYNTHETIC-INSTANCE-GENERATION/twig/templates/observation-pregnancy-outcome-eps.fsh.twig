@@ -1,0 +1,66 @@
+{#
+  ============================================================================
+  TEMPLATE: observation-pregnancy-outcome-eps_fsh.twig
+  ============================================================================
+  PURPOSE
+    Summary count of earlier pregnancies, e.g. LOINC 11640-0 "[#] Births
+    total" with the number of births as valueQuantity.
+
+  PROFILE
+    InstanceOf: ObservationPregnancyOutcomeEuEps, the profile that bundle-eu-eps requires in the
+    matching entry slice.
+
+  THREE-COLUMN HTML TABLE
+    Label, date, value. The header row is set in sections/pregnancy.php, so
+    the HEAD section is empty.
+
+  CONTEXT VARIABLES
+    instanceid           UUID of the Observation
+    patient.instanceid   UUID of the Patient
+    patient.name         display name
+    pregnancy.code       code from the IPS value set pregnancies-summary-uv-ips
+    pregnancy.system     FSH alias of the code system, "$loinc"
+    pregnancy.display    display of the code
+    pregnancy.effective  date since which the count holds (last birth)
+    pregnancy.value      the count
+
+  AUTHOR   KH
+  SINCE    2026-12-30
+  ============================================================================
+#}
+
+%%FSH%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+
+Instance: {{ setInstance("Instance-Observation-" ~ instanceid) }}
+InstanceOf: ObservationPregnancyOutcomeEuEps
+Title: "Observation Pregnancy - Outcome (EPS)"
+Description: "Observation Pregnancy Outcome"
+Usage: #inline
+
+* id = "{{ instanceid }}"
+* status = #final
+* code = {{ pregnancy.system }}#{{ pregnancy.code }} "{{ pregnancy.display }}"
+* subject = Reference(urn:uuid:{{ patient.instanceid }}) "{{ patient.name }}"
+* effectiveDateTime = "{{ pregnancy.effective | slice(0, 10) }}"
+{# a count: UCUM unity as unit, as in the IPS example #}
+* valueQuantity.value = {{ pregnancy.value }}
+* valueQuantity.system = $ucum
+* valueQuantity.code = #1
+{{ addHTML_tr() }}
+{{ addHTML_td("Births total") }}
+{{ addHTML_tdnb(pregnancy.effective|slice(0, 10)|date('d-M-Y')) }}
+{{ addHTML_td(pregnancy.value) }}
+{{ addHTML_trend() }}
+
+* text.status = #generated
+* text.div = """
+<div xmlns="http://www.w3.org/1999/xhtml">
+<table class="hl7__ips">{{ emitHTML() | raw }}</table>
+</div>
+"""
+
+%%HEAD%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+<!-- empty -->
+
+%%HTML%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+{{ emitHTML() | raw }}

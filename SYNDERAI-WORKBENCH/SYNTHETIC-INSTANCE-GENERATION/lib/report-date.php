@@ -5,7 +5,7 @@
  *
  * The most recent clinical date of the patient: lab observations, conditions,
  * procedures, medications, immunizations, vital signs, allergies/intolerances,
- * care plans and devices (if present). Today if there is no clinical date at all.
+ * care plans, devices and pregnancies (if present). Today if there is no clinical date at all.
  *
  * Only ISO dates and dateTimes are compared, empty dates (unknown start) are
  * ignored; the time of day of the latest value is kept. No clinical date of the bundle may lie after the report date (#183).
@@ -39,6 +39,8 @@ function evaluateReportDate($pdat) {
     $col($pdat->devices       ?? NULL, 'start');
     if (isset($pdat->vitalsigns) && is_array($pdat->vitalsigns))
         $add(array_keys($pdat->vitalsigns));               // keyed by measurement date
+    if (isset($pdat->childbirthslastdate)) $add([$pdat->childbirthslastdate]);
+    if (isset($pdat->pregnancysince))      $add([$pdat->pregnancysince]);
     if (isset($pdat->vitalsignslastdate))
         $add([$pdat->vitalsignslastdate]);
 

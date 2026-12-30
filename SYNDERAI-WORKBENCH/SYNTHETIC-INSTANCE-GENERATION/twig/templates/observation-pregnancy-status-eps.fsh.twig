@@ -1,0 +1,65 @@
+{#
+  ============================================================================
+  TEMPLATE: observation-pregnancy-status-eps_fsh.twig
+  ============================================================================
+  PURPOSE
+    Pregnancy status of the patient at a given date, LOINC 82810-3.
+    Replaces observation-pregnancy-status-uv-ips, which expected other
+    variables than its caller passed and wrote `patient` for `subject`.
+
+  PROFILE
+    InstanceOf: ObservationPregnancyStatusEuEps, the profile that bundle-eu-eps requires in the
+    matching entry slice.
+
+  THREE-COLUMN HTML TABLE
+    Label, date, value. The header row is set in sections/pregnancy.php, so
+    the HEAD section is empty.
+
+  CONTEXT VARIABLES
+    instanceid          UUID of the Observation
+    patient.instanceid  UUID of the Patient
+    patient.name        display name
+    pregnant            1 = pregnant, 0 = not pregnant
+    effective           date or dateTime, the first 10 characters are used
+
+  AUTHOR   KH
+  SINCE    2026-12-30
+  ============================================================================
+#}
+
+%%FSH%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+
+Instance: {{ setInstance("Instance-Observation-" ~ instanceid) }}
+InstanceOf: ObservationPregnancyStatusEuEps
+Title: "Observation Pregnancy - Status (EPS)"
+Description: "Observation Pregnancy Status"
+Usage: #inline
+
+* id = "{{ instanceid }}"
+* status = #final
+* code = $loinc#82810-3 "Pregnancy status"
+* subject = Reference(urn:uuid:{{ patient.instanceid }}) "{{ patient.name }}"
+* effectiveDateTime = "{{ effective | slice(0, 10) }}"
+{% if pregnant == 1 %}
+* valueCodeableConcept = $sct#77386006 "Pregnant"
+{% else %}
+* valueCodeableConcept = $sct#60001007 "Not pregnant"
+{% endif %}
+{{ addHTML_tr() }}
+{{ addHTML_td("Pregnancy status") }}
+{{ addHTML_tdnb(effective|slice(0, 10)|date('d-M-Y')) }}
+{{ addHTML_td(pregnant == 1 ? "Pregnant" : "Not pregnant") }}
+{{ addHTML_trend() }}
+
+* text.status = #generated
+* text.div = """
+<div xmlns="http://www.w3.org/1999/xhtml">
+<table class="hl7__ips">{{ emitHTML() | raw }}</table>
+</div>
+"""
+
+%%HEAD%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+<!-- empty -->
+
+%%HTML%% {# ── Section marker required by the FSH pre-processor ─────────────── #}
+{{ emitHTML() | raw }}

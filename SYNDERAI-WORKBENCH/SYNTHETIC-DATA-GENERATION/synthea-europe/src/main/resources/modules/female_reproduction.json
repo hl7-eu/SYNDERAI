@@ -21,12 +21,88 @@
             "condition_type": "Gender",
             "gender": "F"
           },
-          "transition": "Delay_For_Reproductive_Age"
+          "transition": "Intended_Family_Size"
         },
         {
           "transition": "Terminal"
         }
       ]
+    },
+    "Intended_Family_Size": {
+      "type": "Simple",
+      "remarks": [
+        "SYNDERAI: completed family size a woman aims for. Once it is reached, only the",
+        "residual chance in Family_Complete remains. Replaces the US default, in which every",
+        "woman kept conceiving until menopause (4.35 births per woman aged 50+, 3 % childless).",
+        "Calibrated by test runs to 1.9-2.1 births and 12-18 % childless at age 50+. References:",
+        "ONS, Childbearing for women born in different years (England and Wales): cohort 1943",
+        "2.24 births, 12 % childless; cohort 1970 1.91 births, 17 % childless.",
+        "INED, Cohort fertility (France): cohorts 1950-1970 2.0-2.1 births.",
+        "The realised share of childless women is higher than the share aiming for none, because",
+        "sterilisation, no partner and age end the reproductive phase of others early."
+      ],
+      "distributed_transition": [
+        {
+          "distribution": 0.1,
+          "transition": "Intended_Children_0"
+        },
+        {
+          "distribution": 0.09,
+          "transition": "Intended_Children_1"
+        },
+        {
+          "distribution": 0.38,
+          "transition": "Intended_Children_2"
+        },
+        {
+          "distribution": 0.25,
+          "transition": "Intended_Children_3"
+        },
+        {
+          "distribution": 0.13,
+          "transition": "Intended_Children_4"
+        },
+        {
+          "distribution": 0.05,
+          "transition": "Intended_Children_5"
+        }
+      ]
+    },
+    "Intended_Children_0": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 0,
+      "direct_transition": "Delay_For_Reproductive_Age"
+    },
+    "Intended_Children_1": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 1,
+      "direct_transition": "Delay_For_Reproductive_Age"
+    },
+    "Intended_Children_2": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 2,
+      "direct_transition": "Delay_For_Reproductive_Age"
+    },
+    "Intended_Children_3": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 3,
+      "direct_transition": "Delay_For_Reproductive_Age"
+    },
+    "Intended_Children_4": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 4,
+      "direct_transition": "Delay_For_Reproductive_Age"
+    },
+    "Intended_Children_5": {
+      "type": "SetAttribute",
+      "attribute": "intended_children",
+      "value": 5,
+      "direct_transition": "Delay_For_Reproductive_Age"
     },
     "Delay_For_Reproductive_Age": {
       "type": "Delay",
@@ -125,11 +201,132 @@
     },
     "Sexually_Active": {
       "type": "Simple",
-      "direct_transition": "Contraceptive_Incidence"
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Attribute",
+                "attribute": "intended_children",
+                "operator": "==",
+                "value": 0
+              },
+              {
+                "condition_type": "And",
+                "conditions": [
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "intended_children",
+                    "operator": "==",
+                    "value": 1
+                  },
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "number_of_children",
+                    "operator": ">=",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "condition_type": "And",
+                "conditions": [
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "intended_children",
+                    "operator": "==",
+                    "value": 2
+                  },
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "number_of_children",
+                    "operator": ">=",
+                    "value": 2
+                  }
+                ]
+              },
+              {
+                "condition_type": "And",
+                "conditions": [
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "intended_children",
+                    "operator": "==",
+                    "value": 3
+                  },
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "number_of_children",
+                    "operator": ">=",
+                    "value": 3
+                  }
+                ]
+              },
+              {
+                "condition_type": "And",
+                "conditions": [
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "intended_children",
+                    "operator": "==",
+                    "value": 4
+                  },
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "number_of_children",
+                    "operator": ">=",
+                    "value": 4
+                  }
+                ]
+              },
+              {
+                "condition_type": "And",
+                "conditions": [
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "intended_children",
+                    "operator": "==",
+                    "value": 5
+                  },
+                  {
+                    "condition_type": "Attribute",
+                    "attribute": "number_of_children",
+                    "operator": ">=",
+                    "value": 5
+                  }
+                ]
+              }
+            ]
+          },
+          "transition": "Family_Complete"
+        },
+        {
+          "transition": "Contraceptive_Incidence"
+        }
+      ]
+    },
+    "Family_Complete": {
+      "type": "Simple",
+      "remarks": [
+        "Residual chance of an unplanned pregnancy per cycle, whatever the contraceptive."
+      ],
+      "distributed_transition": [
+        {
+          "distribution": 0.0003,
+          "transition": "Become_Pregnant"
+        },
+        {
+          "distribution": 0.9997,
+          "transition": "Next_Reproductive_Cycle"
+        }
+      ]
     },
     "Contraceptive_Incidence": {
       "type": "Simple",
       "remarks": [
+        "SYNDERAI: the 19.3 % per cycle for \"none\" is replaced by the age-dependent chance in",
+        "No_Contraceptive.",
         "======================================================================",
         " CONTACEPTIVE INCIDENCE                                               ",
         "======================================================================",
@@ -160,16 +357,7 @@
             "operator": "==",
             "value": "none"
           },
-          "distributions": [
-            {
-              "distribution": 0.193,
-              "transition": "Become_Pregnant"
-            },
-            {
-              "distribution": 0.807,
-              "transition": "Next_Reproductive_Cycle"
-            }
-          ]
+          "transition": "No_Contraceptive"
         },
         {
           "condition": {
@@ -220,7 +408,7 @@
               "transition": "Become_Pregnant"
             },
             {
-              "distribution": 0.99318,
+              "distribution": 0.99308,
               "transition": "Next_Reproductive_Cycle"
             }
           ]
@@ -238,7 +426,7 @@
               "transition": "Become_Pregnant"
             },
             {
-              "distribution": 0.99318,
+              "distribution": 0.99308,
               "transition": "Next_Reproductive_Cycle"
             }
           ]
@@ -256,7 +444,7 @@
               "transition": "Become_Pregnant"
             },
             {
-              "distribution": 0.99318,
+              "distribution": 0.99308,
               "transition": "Next_Reproductive_Cycle"
             }
           ]
@@ -329,6 +517,136 @@
             },
             {
               "distribution": 0.999583,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        }
+      ]
+    },
+    "No_Contraceptive": {
+      "type": "Simple",
+      "remarks": [
+        "Chance of conceiving per cycle without contraception, by age. Low below 25 because few",
+        "women of that age intend a pregnancy, falling from 35 on with declining fecundity.",
+        "The values are calibration parameters, not measured rates."
+      ],
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 20,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.005,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.995,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 25,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.04,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.96,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 30,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.19,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.81,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 35,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.2,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.8,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 40,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.1,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.9,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": "<",
+            "quantity": 45,
+            "unit": "years"
+          },
+          "distributions": [
+            {
+              "distribution": 0.02,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.98,
+              "transition": "Next_Reproductive_Cycle"
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "distribution": 0.003,
+              "transition": "Become_Pregnant"
+            },
+            {
+              "distribution": 0.997,
               "transition": "Next_Reproductive_Cycle"
             }
           ]

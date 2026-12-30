@@ -166,6 +166,17 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.15.0 (2026-12)
+- The EPS section "Pregnancy History" works again; no EPS since 2.0.0 contained it. It carries the number of births (LOINC 11640-0, dated with the last birth) and, if applicable, the current pregnancy (82810-3, dated with its start), both in the bundle slices and profiles of the EPS guide.
+  - `getters/pregnancies.php` reads births and pregnancies directly from the Synthea files. It looked for the codes 66348005 and 65588006, which no story contains, in a procedure list that holds one entry per code, and for "Normal pregnancy (finding)" in a list that holds disorders only.
+  - New templates `observation-pregnancy-outcome-eps` (was missing) and `observation-pregnancy-status-eps` (replaces `observation-pregnancy-status-uv-ips`, which is no longer used).
+  - `sections/pregnancy.php` passes its entries on; before, the section had no entries and the Observations were not in the bundle.
+  - Both dates count for the report date.
+- **Use only with stories from a Synthea build with the calibrated `female_reproduction.json`.** With the build of 2026-10 women aged 50+ have 4.35 births on average, up to 12.
+
+### 7.14.0 (2026-12)
+- The latest resolved COPD exacerbation (195951007) that ended within the last 12 months stays in the problem list, with clinicalStatus resolved. Until now `ConditionSummaryFilter` dropped every resolved one as "acute self-limiting illness". Older episodes are still dropped, and an active episode takes precedence. The list is `KEEP_LATEST_RESOLVED` in `lib/condition-summary-filter.php` (#200). Has an effect only with stories from the next Synthea build, where exacerbations are Conditions instead of Procedures.
+
 ### 7.13.0 (2026-12)
 - The synthetic-data labels (`meta.security` HTEST and TRAIN, `meta.tag` synthetic) are now also set on the Bundle itself (EPS, HDR, LAB) and on the LAB Composition. Until now only Patient and the EPS and HDR Compositions carried them (#203). Entries other than Composition and Patient remain unlabelled.
 - Both security codes carry their display ("test health data", "training").
