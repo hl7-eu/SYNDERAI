@@ -139,6 +139,9 @@ Description: "Complete HL7 Europe Patient Summary (EPS) FHIR Bundle example for 
 #}
 Usage: #example
 
+{# Inject synthetic-data governance meta tags #}
+{{ syntheticDataPolicyMeta() | raw }}
+
 * id = "{{ bundle.instanceid }}"
 
 {# Bundle business identifier under the HL7 Europe OID namespace #}

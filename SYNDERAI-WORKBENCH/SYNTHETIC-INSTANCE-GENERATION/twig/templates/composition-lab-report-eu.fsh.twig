@@ -20,7 +20,6 @@
   KEY DIFFERENCES FROM EPS AND HDR
     See the full comparison table in composition-eu-eps_fsh.twig. Unique
     aspects of this template:
-      - No `syntheticDataPolicyMeta()` call.
       - No `confidentiality` rule.
       - Uses `laboratory.instancerole` as author (not `provider.instancerole`).
       - No custodian rule.
@@ -234,6 +233,9 @@ Title: "HL7 Europe Laboratory Report (LAB) Composition"
 {% set patientdisplay = patient.name ~ " (" ~ patient.age ~ " y/o) - synthetic data" %}
 Description: "Complete HL7 Europe Laboratory Report (LAB) FHIR Composition example for {{ patientdisplay }}"
 Usage: #inline
+
+{# Inject synthetic-data governance meta tags #}
+{{ syntheticDataPolicyMeta() | raw }}
 
 {#
   ── R5 back-port extension — links Composition to its DiagnosticReport ────────

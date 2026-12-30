@@ -132,6 +132,9 @@ Title: "HL7 Europe Laboratory Report (LAB) Bundle"
 Description: "Complete HL7 Europe Laboratory Report (LAB) FHIR Bundle example for {{ patientdisplay }}"
 Usage: #example
 
+{# Inject synthetic-data governance meta tags #}
+{{ syntheticDataPolicyMeta() | raw }}
+
 * id = "{{ bundle.instanceid }}"
 
 * identifier.system = "urn:oid:{{ HL7EUROPEEXAMPLESOID }}"

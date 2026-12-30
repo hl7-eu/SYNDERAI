@@ -79,8 +79,10 @@ define("SYNDERAI_SYNTHETIC_DATA_POLICY_META",
   [
     "* meta.security[+].system = \$v3-ActReason",
     "* meta.security[=].code = #HTEST",
+    "* meta.security[=].display = \"test health data\"",
     "* meta.security[+].system = \$v3-ActReason",
     "* meta.security[=].code = #TRAIN",
+    "* meta.security[=].display = \"training\"",
     "* meta.tag[+].system = \"https://synderai.net/fhir/CodeSystem/tags\"",
     "* meta.tag[=].code = #synthetic",
     "* meta.tag[=].display = \"SYNDERAI Synthetic data\""

@@ -180,7 +180,7 @@ The *HEAD bag* works identically to the HTML bag, but accumulates `<th>` cells t
 |---------------|-------------|
 | `setInstance(name)` | Registers `name` as a tracked FSH instance identifier and returns it for inline output. The returned string is also collected into the `twigit()` return array in call order. May be called zero, one, or multiple times — see [Single and multiple instances per template](#single-and-multiple-instances-per-template). |
 | `getUUID()` | Generates and returns a fresh RFC 4122 UUID v4 string at render time. Used where an identifier value is required but no pre-assigned id exists (e.g. practitioner identifiers). The UUID is ephemeral — not tracked across renders. |
-| `syntheticDataPolicyMeta()` | Returns a block of FSH `* meta.tag` statements that mark the resource as synthetically generated, in accordance with the SYNDERAI data-governance policy. Output is raw FSH; always apply the `\| raw` filter. Must be placed directly after the `Usage:` line in the FSH instance header. |
+| `syntheticDataPolicyMeta()` | Returns a block of FSH `* meta.security` (HTEST, TRAIN) and `* meta.tag` statements that mark the resource as synthetically generated, in accordance with the SYNDERAI data-governance policy. Output is raw FSH; always apply the `\| raw` filter. Must be placed directly after the `Usage:` line in the FSH instance header. |
 
 **`getUUID()` usage:**
 

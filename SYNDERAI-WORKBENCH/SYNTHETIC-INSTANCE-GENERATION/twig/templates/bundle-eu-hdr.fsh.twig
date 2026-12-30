@@ -65,6 +65,9 @@ Title: "HL7 Europe Hospital Discharge Summary (HDR) Bundle"
 Description: "Complete HL7 Hospital Discharge Summary (HDR) FHIR Bundle example for {{ patientdisplay }}"
 Usage: #example
 
+{# Inject synthetic-data governance meta tags #}
+{{ syntheticDataPolicyMeta() | raw }}
+
 * id = "{{ bundle.instanceid }}"
 
 * identifier.system = "urn:oid:{{ HL7EUROPEEXAMPLESOID }}"

@@ -166,6 +166,10 @@ Every change to the generator (`synderai-v7.php`, `lib/`, `getters/`, `sections/
 
 ## Changelog
 
+### 7.13.0 (2026-12)
+- The synthetic-data labels (`meta.security` HTEST and TRAIN, `meta.tag` synthetic) are now also set on the Bundle itself (EPS, HDR, LAB) and on the LAB Composition. Until now only Patient and the EPS and HDR Compositions carried them (#203). Entries other than Composition and Patient remain unlabelled.
+- Both security codes carry their display ("test health data", "training").
+
 ### 7.12.4 (2026-12)
 - The SARS-CoV-2 RNA panel code `94531-1` carried a single coded result (Detected / Not detected) in all 5,918 rows of the current story set: 65 Observations in R5.1.0 (19 EPS, 46 LAB). It is replaced by `94500-6` "SARS-CoV-2 (COVID-19) RNA [Presence] in Respiratory system specimen by NAA with probe detection" (#190, from PR #196). The synthea-europe module `covid19/infection.json` keeps `94531-1` on the DiagnosticReport and uses `94500-6` on its four observations from the next Synthea build.
 - Lab code replacements sit in one place now, `labCodeRemap()` in `lib/loinc.php`, applied only to coded results; the `5769-5` replacement from 7.12.3 moved there.
