@@ -132,23 +132,20 @@
       "direct_transition": "End Self Isolation At Home"
     },
     "Apply Face Mask to Patient": {
-      "type": "Procedure",
-      "codes": [
+      "type": "SupplyList",
+      "supplies": [
         {
-          "system": "SNOMED-CT",
-          "code": "261352009",
-          "display": "Face mask (physical object)"
+          "quantity": 1,
+          "code": {
+            "system": "SNOMED-CT",
+            "code": "261352009",
+            "display": "Face mask (physical object)"
+          }
         }
       ],
-      "duration": {
-        "low": 10,
-        "high": 15,
-        "unit": "minutes"
-      },
       "remarks": [
-        "This should really be a \"Device\" or \"Supply\" state."
+        "Was a Procedure; a face mask is a supply, not a procedure (SYNDERAI #200)."
       ],
-      "reason": "Suspected COVID",
       "conditional_transition": [
         {
           "transition": "Child or Immunocompromised",
