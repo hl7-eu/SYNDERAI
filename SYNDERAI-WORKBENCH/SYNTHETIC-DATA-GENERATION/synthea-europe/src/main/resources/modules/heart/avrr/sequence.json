@@ -42,46 +42,14 @@
         }
       },
       "unit": "minutes",
-      "direct_transition": "Review of Imaging",
-      "reason": "vhd_diagnosis"
-    },
-    "Review of Imaging": {
-      "type": "Procedure",
-      "codes": [
-        {
-          "system": "SNOMED-CT",
-          "code": "365853002",
-          "display": "Imaging finding (finding)"
-        }
-      ],
-      "distribution": {
-        "kind": "UNIFORM",
-        "parameters": {
-          "high": 20,
-          "low": 5
-        }
-      },
-      "unit": "minutes",
       "direct_transition": "Operative Procedure Planned",
       "reason": "vhd_diagnosis"
     },
     "Operative Procedure Planned": {
-      "type": "Procedure",
-      "codes": [
-        {
-          "system": "SNOMED-CT",
-          "code": "183976008",
-          "display": "Operative procedure planned (situation)"
-        }
+      "type": "Simple",
+      "remarks": [
+        "Was a Procedure with SNOMED CT 183976008 (situation), which is not a procedure concept (SYNDERAI #200)."
       ],
-      "distribution": {
-        "kind": "EXACT",
-        "parameters": {
-          "value": 0
-        }
-      },
-      "unit": "minutes",
-      "reason": "vhd_diagnosis",
       "complex_transition": [
         {
           "condition": {

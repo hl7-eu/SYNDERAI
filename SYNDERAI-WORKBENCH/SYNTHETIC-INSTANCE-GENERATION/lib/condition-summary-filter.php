@@ -259,18 +259,33 @@ final class ConditionSummaryFilter
         '90560007'        => 'gout - no semantic tag',
     ];
 
+    /**
+     * Resolved acute events that tier 2 would drop, but whose recent occurrence
+     * still guides treatment: code => months to look back. Only the latest
+     * resolved episode that ended within the window is kept, and none if an
+     * episode is active. Applied in filter(), because classify() sees neither
+     * dates nor the other episodes.
+     */
+    public const KEEP_LATEST_RESOLVED = [
+        '195951007' => 12,   // acute exacerbation of COPD, guides the choice of therapy (#200)
+    ];
+
     // =============================================================== config
 
     private bool $dropActiveSymptoms;
+    private string $referenceDate;
 
     /**
      * @param bool $dropActiveSymptoms Synthea leaves symptom records active long
      *        after the episode. Set false to retain active symptoms - appropriate
      *        only if the source marks them accurately.
+     * @param string|null $referenceDate YYYY-MM-DD from which KEEP_LATEST_RESOLVED
+     *        looks back, today if omitted.
      */
-    public function __construct(bool $dropActiveSymptoms = true)
+    public function __construct(bool $dropActiveSymptoms = true, ?string $referenceDate = null)
     {
         $this->dropActiveSymptoms = $dropActiveSymptoms;
+        $this->referenceDate      = $referenceDate ?? gmdate('Y-m-d');
     }
 
     // ================================================================== API
@@ -362,13 +377,18 @@ final class ConditionSummaryFilter
                      self::ROUTE_SOCIAL => []];
         $dropped  = [];
         $counts   = [];
+        $latest   = $this->latestResolvedToKeep($conditions);
 
-        foreach ($conditions as $c) {
+        foreach ($conditions as $i => $c) {
             [$verdict, $reason, $replacement] = $this->classify(
                 (string)($c['code'] ?? ''),
                 (string)($c['display'] ?? ''),
                 isset($c['clinicalStatus']) ? (string)$c['clinicalStatus'] : null
             );
+            if ($verdict === self::DROP && isset($latest[$i])) {
+                [$verdict, $reason] = [self::KEEP, 'latest resolved episode within '
+                    . $latest[$i] . ' months, still guides treatment'];
+            }
             $counts[$verdict] = ($counts[$verdict] ?? 0) + 1;
             $c['verdict'] = $verdict;
             $c['reason']  = $reason;
@@ -396,6 +416,40 @@ final class ConditionSummaryFilter
 
         return ['problems' => $problems, 'routed' => $routed,
                 'dropped' => $dropped, 'stats' => $counts];
+    }
+
+    /**
+     * Which records KEEP_LATEST_RESOLVED saves from being dropped.
+     *
+     * @param array<int,array<string,mixed>> $conditions
+     * @return array<int,int> index into $conditions => months looked back
+     */
+    private function latestResolvedToKeep(array $conditions): array
+    {
+        $keep = [];
+        foreach (self::KEEP_LATEST_RESOLVED as $code => $months) {
+            $since  = date('Y-m-d', strtotime($this->referenceDate . " -$months months"));
+            $latest = null;
+            $end    = '';
+            foreach ($conditions as $i => $c) {
+                // PHP turns the numeric array key into an int, hence the cast
+                if ((string)($c['code'] ?? '') !== (string)$code) {
+                    continue;
+                }
+                if (in_array(strtolower((string)($c['clinicalStatus'] ?? '')), self::ACTIVE_STATUSES, true)) {
+                    continue 2;   // the running episode stands for the problem
+                }
+                $e = substr((string)($c['abatement'] ?? ''), 0, 10);
+                if ($e >= $since && $e > $end) {
+                    $latest = $i;
+                    $end    = $e;
+                }
+            }
+            if ($latest !== null) {
+                $keep[$latest] = $months;
+            }
+        }
+        return $keep;
     }
 
     // ============================================================ heuristics

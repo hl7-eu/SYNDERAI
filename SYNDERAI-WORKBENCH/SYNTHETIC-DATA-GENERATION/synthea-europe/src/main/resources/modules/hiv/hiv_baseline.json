@@ -671,17 +671,64 @@
       ]
     },
     "Set CKD": {
+      "type": "Simple",
+      "remarks": [
+        "One SetAttribute per stage instead of one with a distribution: a distribution yields a decimal number,",
+        "but Synthea reads ckd as an integer and aborted the patient with a ClassCastException.",
+        "The weights are those of the former rounded uniform distribution from 1 to 5."
+      ],
+      "distributed_transition": [
+        {
+          "transition": "Set CKD Stage 1",
+          "distribution": 0.125
+        },
+        {
+          "transition": "Set CKD Stage 2",
+          "distribution": 0.25
+        },
+        {
+          "transition": "Set CKD Stage 3",
+          "distribution": 0.25
+        },
+        {
+          "transition": "Set CKD Stage 4",
+          "distribution": 0.25
+        },
+        {
+          "transition": "Set CKD Stage 5",
+          "distribution": 0.125
+        }
+      ]
+    },
+    "Set CKD Stage 1": {
       "type": "SetAttribute",
       "attribute": "ckd",
-      "direct_transition": "Metabolic Panel",
-      "distribution": {
-        "kind": "UNIFORM",
-        "round": true,
-        "parameters": {
-          "high": 5,
-          "low": 1
-        }
-      }
+      "value": 1,
+      "direct_transition": "Metabolic Panel"
+    },
+    "Set CKD Stage 2": {
+      "type": "SetAttribute",
+      "attribute": "ckd",
+      "value": 2,
+      "direct_transition": "Metabolic Panel"
+    },
+    "Set CKD Stage 3": {
+      "type": "SetAttribute",
+      "attribute": "ckd",
+      "value": 3,
+      "direct_transition": "Metabolic Panel"
+    },
+    "Set CKD Stage 4": {
+      "type": "SetAttribute",
+      "attribute": "ckd",
+      "value": 4,
+      "direct_transition": "Metabolic Panel"
+    },
+    "Set CKD Stage 5": {
+      "type": "SetAttribute",
+      "attribute": "ckd",
+      "value": 5,
+      "direct_transition": "Metabolic Panel"
     },
     "CBC_Differential": {
       "type": "DiagnosticReport",

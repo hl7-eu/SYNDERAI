@@ -528,21 +528,37 @@
       ]
     },
     "COPD_Moderate_Exacerbation": {
-      "type": "Procedure",
+      "type": "ConditionOnset",
+      "remarks": [
+        "A disorder, so a Condition and no longer a Procedure (SYNDERAI #200).",
+        "It is ended after 7-14 days; the loop can then record the next exacerbation."
+      ],
       "codes": [
         {
           "system": "SNOMED-CT",
           "code": "195951007",
-          "display": "Acute exacerbation of chronic obstructive airways disease (disorder)"
+          "display": "Acute exacerbation of chronic obstructive pulmonary disease (disorder)"
         }
       ],
-      "duration": {
+      "direct_transition": "End_COPD_Exacerbation_Review"
+    },
+    "End_COPD_Exacerbation_Review": {
+      "type": "EncounterEnd",
+      "direct_transition": "COPD_Exacerbation_Recovery"
+    },
+    "COPD_Exacerbation_Recovery": {
+      "type": "Delay",
+      "range": {
         "low": 7,
         "high": 14,
         "unit": "days"
       },
-      "reason": "copd",
-      "direct_transition": "End_COPD_Review"
+      "direct_transition": "COPD_Moderate_Exacerbation_Resolved"
+    },
+    "COPD_Moderate_Exacerbation_Resolved": {
+      "type": "ConditionEnd",
+      "condition_onset": "COPD_Moderate_Exacerbation",
+      "direct_transition": "COPD_Stable_Delay"
     },
     "COPD_Severe_Exacerbation": {
       "type": "Encounter",
